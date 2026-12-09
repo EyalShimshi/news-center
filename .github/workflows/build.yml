@@ -7,9 +7,6 @@ on:
     # A tag such as v1.0.0 makes an official release.
     tags: ["v*"]
   workflow_dispatch:
-  schedule:
-    # Weekly, so the cached signing key is never evicted (GitHub drops caches unused for 7 days).
-    - cron: "17 3 * * 1"
 
 permissions:
   contents: write
@@ -18,22 +15,8 @@ concurrency:
   group: build-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
-env:
-  KEYSTORE_CACHE_KEY: newscenter-debug-keystore-v1
-
 jobs:
-  keep-signing-key:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Touch the cached debug signing key
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: ${{ env.KEYSTORE_CACHE_KEY }}
-
   android:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -54,37 +37,15 @@ jobs:
         with:
           gradle-version: "9.5.0"
 
-      # Every build is signed with the same key so a new APK installs over the previous one. The key
-      # is kept in the repository's secrets (DEBUG_KEYSTORE_BASE64, see MAINTAINING.md → "Signing");
-      # without that secret (a fork), it's the key CI made once and keeps in the Actions cache.
-      - name: Restore the signing key from the repository's secrets
-        id: secret-key
-        env:
-          KEYSTORE_BACKUP: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_BACKUP" ]; then
-            echo "No signing key in the repository's secrets: using the cached one."
-            exit 0
-          fi
-          mkdir -p ~/.android
-          echo "$KEYSTORE_BACKUP" | base64 -d > ~/.android/debug.keystore
-          echo "restored=true" >> "$GITHUB_OUTPUT"
-          echo "Signing with the key kept in the repository's secrets."
-
-      - name: Restore the debug signing key
-        id: keystore
-        if: steps.secret-key.outputs.restored != 'true'
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: ${{ env.KEYSTORE_CACHE_KEY }}
-
+      # Every APK is signed with the app's release key, kept only in the repository's secrets, so a
+      # new APK installs over the previous one (MAINTAINING.md → "Signing"). Without it (a fork),
+      # the build signs with a throwaway key of its own.
       - name: Restore the release signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "No release key: signing with the cached build key (see MAINTAINING.md)."
+            echo "::warning::No release key in this repository's secrets: this APK gets a throwaway key (see MAINTAINING.md → Signing)."
             exit 0
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
@@ -117,42 +78,27 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Save the debug signing key
-        if: steps.secret-key.outputs.restored != 'true' && steps.keystore.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: ${{ env.KEYSTORE_CACHE_KEY }}
-
       # Android installs an update only if it's signed with the same key as the installed app, so
-      # an APK signed differently from the latest release is never published (a repository
-      # variable NEW_SIGNING_KEY=yes allows it once, for a deliberate change of key).
-      - name: Check the APK is signed like the latest release
+      # an APK signed with any key but the app's (its certificate's SHA-256 is recorded in
+      # .github/signing-key.sha256) is never published.
+      - name: Check the APK is signed with the app's key
         env:
-          GH_TOKEN: ${{ github.token }}
-          NEW_SIGNING_KEY: ${{ vars.NEW_SIGNING_KEY }}
+          HAS_RELEASE_KEY: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
         run: |
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          digest() { "$apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1; }
-          built=$(digest app/build/outputs/apk/release/app-release.apk)
-          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
-          if [ -z "$latest" ]; then
-            echo "No release yet; this build's key: $built"
+          built=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1)
+          expected=$(tr -d ' \r\n' < ../.github/signing-key.sha256 2>/dev/null || true)
+          echo "This APK's key: $built"
+          echo "The app's key:  ${expected:-(none recorded)}"
+          if [ "$HAS_RELEASE_KEY" != "true" ]; then
+            echo "::warning::No release key in this repository's secrets, so this APK won't install over the published app."
             exit 0
           fi
-          gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern 'news-center-*.apk' --dir "$RUNNER_TEMP/latest" --clobber
-          released=$(digest "$(ls "$RUNNER_TEMP"/latest/*.apk | head -n 1)")
-          echo "This build: $built"
-          echo "$latest:  $released"
-          if [ -z "$built" ] || [ "$built" != "$released" ]; then
-            if [ "$NEW_SIGNING_KEY" = "yes" ]; then
-              echo "::warning::This APK is signed with a different key than $latest (allowed by NEW_SIGNING_KEY): phones must uninstall once."
-              exit 0
-            fi
-            echo "::error::This APK is signed with a different key than $latest, so it wouldn't install over it. See MAINTAINING.md → Signing."
+          if [ -z "$built" ] || [ "$built" != "$expected" ]; then
+            echo "::error::This APK isn't signed with the app's key (.github/signing-key.sha256), so it wouldn't install over the app. See MAINTAINING.md → Signing."
             exit 1
           fi
-          echo "Signed with the same key as $latest."
+          echo "Signed with the app's key."
 
       - name: Run unit tests
         id: tests
@@ -237,7 +183,6 @@ jobs:
   # their live sources (missing data is only a warning when they don't answer GitHub's machines).
   knesset-web:
     name: Knesset and elections views
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -287,7 +232,6 @@ jobs:
           if-no-files-found: ignore
 
   desktop:
-    if: github.event_name != 'schedule'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -350,7 +294,7 @@ jobs:
     # Only main and release tags publish. The APK is published even if the Windows build failed,
     # but not if the Knesset view is broken.
     if: >-
-      always() && github.event_name != 'schedule' &&
+      always() &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
       needs.android.result == 'success' && needs.knesset-web.result == 'success'
     runs-on: ubuntu-latest

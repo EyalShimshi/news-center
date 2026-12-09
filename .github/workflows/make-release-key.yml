@@ -1,0 +1,61 @@
+name: Make the release signing key
+
+# One time (December 2026): creates the key that signs the Android app from version 1.5.0 on and
+# seals it and its password with the repository's public key for secrets
+# (.github/secrets-public-key.json), so they can be stored as the RELEASE_KEYSTORE_BASE64 and
+# RELEASE_KEYSTORE_PASSWORD secrets without the key ever leaving GitHub unsealed. Only GitHub can
+# open the sealed text, so it may appear in this log. See MAINTAINING.md → "Signing".
+
+on:
+  push:
+    branches: ["dev/**"]
+    paths:
+      - .github/secrets-public-key.json
+      - .github/workflows/make-release-key.yml
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up a JDK (for keytool)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Create the key and seal it
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          # RSA 4096, valid for 30 years (as create-signing-key.yml makes it).
+          keytool -genkeypair -keystore release.keystore -storetype PKCS12 \
+            -alias newscenter -keyalg RSA -keysize 4096 -validity 10950 \
+            -storepass "$password" -keypass "$password" \
+            -dname "CN=News Center, O=News Center, C=IL"
+          # The certificate's SHA-256 the way apksigner prints it, for .github/signing-key.sha256.
+          keytool -exportcert -keystore release.keystore -storepass "$password" -alias newscenter -file cert.der
+          echo "CERT_SHA256=$(sha256sum cert.der | cut -d ' ' -f 1)"
+          npm install --no-save --no-audit --no-fund --silent libsodium-wrappers@0.7
+          cat > seal.mjs <<'EOF'
+          import sodium from 'libsodium-wrappers';
+          import { readFileSync } from 'node:fs';
+          await sodium.ready;
+          const { key_id: keyId, key } = JSON.parse(readFileSync('.github/secrets-public-key.json', 'utf8'));
+          const seal = text => sodium.to_base64(sodium.crypto_box_seal(sodium.from_string(text), sodium.from_base64(key, sodium.base64_variants.ORIGINAL)), sodium.base64_variants.ORIGINAL);
+          console.log(`KEY_ID=${keyId}`);
+          console.log(`SEALED_KEYSTORE=${seal(readFileSync('release.keystore').toString('base64'))}`);
+          console.log(`SEALED_PASSWORD=${seal(process.env.KEY_PASSWORD)}`);
+          EOF
+          KEY_PASSWORD="$password" node seal.mjs
+          rm -f release.keystore cert.der

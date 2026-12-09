@@ -1,8 +1,9 @@
 name: Create release signing key
 
-# Run once from the Actions tab. It creates the key that signs official releases and offers it as
-# a download for one day. Save the two text files as repository secrets, keep the zip somewhere
-# safe, then delete the download. See MAINTAINING.md → "Signing".
+# Only if the app ever needs a new key (the key is kept in the repository's secrets; see
+# MAINTAINING.md → "Signing"). Run it from the Actions tab: it creates a key and offers it as a
+# download for one day. Save the two text files as repository secrets, put the SHA-256 it prints
+# in .github/signing-key.sha256, keep the zip somewhere safe, then delete the download.
 
 on:
   workflow_dispatch:
@@ -33,7 +34,8 @@ jobs:
           base64 -w0 release.keystore > key/RELEASE_KEYSTORE_BASE64.txt
           printf '%s' "$password" > key/RELEASE_KEYSTORE_PASSWORD.txt
           cp release.keystore key/newscenter-release.keystore
-          keytool -list -keystore release.keystore -storepass "$password" -alias newscenter | grep -i fingerprint || true
+          keytool -exportcert -keystore release.keystore -storepass "$password" -alias newscenter -file cert.der
+          echo "For .github/signing-key.sha256: $(sha256sum cert.der | cut -d ' ' -f 1)"
 
       - name: Offer the key as a download for one day
         uses: actions/upload-artifact@v4
