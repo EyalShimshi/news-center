@@ -1,5 +1,5 @@
 /*
- * Connects the shared Knesset view to the Android app (KnessetWeb.kt). The app adds
+ * Connects the shared Knesset view to the Android app (SectionWeb.kt). The app adds
  * window.NewsCenterHost for messages to it, answers /__fetch?u=<address> with the Knesset's reply
  * (a page can't read other sites itself), and calls window.__nc with its colors, the Knesset
  * channels and the back gesture.

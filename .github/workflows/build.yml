@@ -91,7 +91,7 @@ jobs:
             echo "::error::apksigner wasn't found under $sdk/build-tools."
             exit 1
           fi
-          built=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1)
+          built=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -m 1 -oE 'certificate SHA-256 digest: [0-9a-f]{64}' | awk '{ print $NF }')
           expected=$(tr -d ' \r\n' < ../.github/signing-key.sha256 2>/dev/null || true)
           echo "This APK's key: ${built:-(unreadable)}"
           echo "The app's key:  ${expected:-(none recorded)}"

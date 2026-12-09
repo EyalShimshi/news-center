@@ -1,9 +1,10 @@
 # News Center
 
 Israeli live TV in one multiview screen, with a mixer: watch several channels side by side, hear
-exactly the ones you want, follow the news next to them, and see what the Knesset is doing today.
-News Center comes as an **Android app** and a **Windows app**, with the same channels, the same
-sound rules, the same news sources and the same Knesset view.
+exactly the ones you want, follow the news next to them, see what the Knesset is doing today, and
+follow the elections around the world. News Center comes as an **Android app** and a **Windows
+app**, with the same channels, the same sound rules, the same news sources, the same Knesset view
+and the same elections view.
 
 [עברית למטה](#עברית)
 
@@ -19,6 +20,8 @@ How the Android app was made, what's in version 1.0.0 and how to try it:
 [docs/rounds/03-news-center.md](docs/rounds/03-news-center.md) (Android, and the new name). A
 channel in its own window: [docs/rounds/04-own-windows.md](docs/rounds/04-own-windows.md). The
 plenum's full agenda and the calendar: [docs/rounds/05-agenda-and-calendar.md](docs/rounds/05-agenda-and-calendar.md).
+Elections around the world, and keeping it all working without anyone's help:
+[docs/rounds/06-world-elections.md](docs/rounds/06-world-elections.md).
 
 ## Channels
 
@@ -49,8 +52,10 @@ they go live.
 
 Updates: install the newer APK over the old one, or add `https://github.com/EyalShimshi/news-center`
 to [Obtainium](https://obtainium.imranr.dev/) to be told about new versions. Every change to the
-code also produces a development build (a pre-release named "News Center build N"). Version 1.2.0
-is the first under the News Center name and installs as a new app: uninstall the earlier one.
+code also produces a development build (a pre-release named "News Center build N"). Version 1.5.0
+is the first signed with the app's permanent key: uninstall an earlier version once before
+installing it (earlier versions were each signed with a different key, so Android won't update
+them in place). From 1.5.0 on, every version installs over the previous one.
 
 ### Watch
 
@@ -118,6 +123,24 @@ Tap an item for its details; back closes them. **צפייה** (watch) on a live 
 Watch screen as the big channel, heard alone. Recordings play in a player you can seek in, with the
 channels silent until you close it. Links to the Knesset's pages and documents open in your browser.
 
+### Elections
+
+The national elections around the world, in Hebrew – the same view as the Windows app:
+
+- **הקרובות** (Coming): the next elections as cards with a countdown, then every coming election by
+  month – the place with its flag, what is elected (president, parliament, a referendum…), the date
+  and how far away it is. Filter by kind or search a place.
+- **לאחרונה** (Recent): the elections of the last few months, with the winners where known.
+- **לוח שנה** (Calendar): a month with each day's flags; tap a day for its elections.
+- **חדשות** (News): the latest headlines about each election from three weeks ago to six weeks
+  ahead, in Hebrew, with English ones where Hebrew coverage is thin.
+- **מדריך** (Guide): the kinds of elections and other terms, where the data comes from, and links.
+
+Tap an election for its details: when and what, the opening of its Wikipedia article, its news and
+links (the polls page when there is one). The dates come from Wikipedia's election calendars,
+which GitHub turns into a list every day; the app keeps the last list for when there's no
+connection. See [docs/elections-data.md](docs/elections-data.md).
+
 ### Channel 12
 
 Mako's streams only play in Mako's own player, so the Channel 12 tile shows Mako's live page with
@@ -142,15 +165,18 @@ today, a calendar of the month, every committee with its members and sessions, t
 agenda (each item's summary, initiators, the government's position, who presents and who answers,
 live: who is speaking now), every vote and how each MK voted, bills with their stage in plain words,
 all 120 MKs (who's in the building now), the government, and a guide with a glossary. Live sessions
-open in the grid and recordings play in place. See [DESKTOP.md](DESKTOP.md) and, for the Knesset's
-data, [docs/knesset-data.md](docs/knesset-data.md).
+open in the grid and recordings play in place. **Elections** (`E`) opens the elections view: the
+coming national elections around the world with a countdown, the latest ones, a calendar, the news
+and a guide, in Hebrew. See [DESKTOP.md](DESKTOP.md) and, for the data,
+[docs/knesset-data.md](docs/knesset-data.md) and [docs/elections-data.md](docs/elections-data.md).
 
 ## Privacy
 
 No accounts, no ads, no analytics, no tracking. The apps talk only to the broadcasters' streams and
-pages, knesset.tv, the Knesset's data services (knesset.gov.il) while the Knesset view is open, and
-the news sites you switch on. Your channels, sources and settings stay on your device. See
-[PRIVACY.md](PRIVACY.md).
+pages, knesset.tv, the Knesset's data services (knesset.gov.il) while the Knesset view is open, the
+news sites you switch on, and – while the elections view is open – this project's elections list on
+GitHub, Wikipedia, Wikidata, Wikimedia Commons (flags) and Google News. Your channels, sources and
+settings stay on your device. See [PRIVACY.md](PRIVACY.md).
 
 ## Disclaimer
 
@@ -207,6 +233,11 @@ Icons (Apache-2.0).
   הישיבה גם מי נואם עכשיו ומי הבא בתור – הוועדות וחבריהן, ההצבעות ואיך הצביע כל ח״כ, הצעות החוק
   ובאיזה שלב כל אחת, כל 120 חברי הכנסת, הממשלה ומדריך עם מילון מונחים – ישירות מהמידע של הכנסת.
   דיון חי נפתח כערוץ הגדול, והקלטות מתנגנות בנגן עם אפשרות דילוג.
+- **בחירות בעולם:** כל הבחירות הארציות בעולם – לנשיאות, לפרלמנט ומשאלי עם – עם הדגל, התאריך וכמה זמן
+  נשאר, הבחירות מהחודשים האחרונים, לוח שנה, החדשות על כל בחירות (בעברית, ובאנגלית כשבעברית אין מספיק)
+  ומדריך. לכל בחירות: מה בוחרים, הסיכום מוויקיפדיה, חדשות וקישורים. הרשימה מתעדכנת מעצמה כל יום.
+- **עדכונים באנדרואיד:** גרסה 1.5.0 חתומה במפתח הקבוע של האפליקציה, ולכן צריך להסיר פעם אחת את הגרסה
+  הקודמת לפני שמתקינים אותה. מגרסה 1.5.0 והלאה כל גרסה חדשה מותקנת ישר מעל הקודמת.
 - **ניהול ערוצים:** הפעלה וכיבוי, שינוי סדר, הוספת ערוץ (כתובת m3u8, קוד הטמעה או קישור watch.knesset.tv), בדיקה ואיפוס.
 - ממשק בעברית ובאנגלית, ערכה כהה כברירת מחדל.
 

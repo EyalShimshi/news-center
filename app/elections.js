@@ -51,6 +51,9 @@
 
   const WEEKDAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 
+  // Offices a row leaves out, because its title already says them ("בחירות לנשיאות" – "נשיא").
+  const PLAIN_OFFICES = new Set(['נשיא', 'סגן נשיא', 'הפרלמנט', 'משאל עם']);
+
   const TERMS = [
     ['בחירות לנשיאות', 'הציבור בוחר את נשיא המדינה. בחלק מהמדינות הנשיא עומד בראש השלטון (כמו בארצות הברית ובצרפת), ובאחרות תפקידו בעיקר ייצוגי.'],
     ['בחירות לפרלמנט', 'הציבור בוחר את בית המחוקקים. בשיטה פרלמנטרית, כמו בישראל, הרוב בפרלמנט קובע מי ירכיב את הממשלה.'],
@@ -597,19 +600,24 @@
       return `${names.length === 1 ? 'הזוכה' : 'הזוכים'}: ${names.join(', ')}`;
     }
 
+    // The row's second line: the office when it says more than the title ("הסנאט", not "נשיא"
+    // under "בחירות לנשיאות"), the round, indirect elections and the winners.
+    function rowDetails(entry, words, past) {
+      const office = words.office ? (PLAIN_OFFICES.has(words.office) ? null : words.office) : (entry.office ? english(entry.office) : null);
+      const result = past ? winnersText(entry) : '';
+      const parts = [office, words.round || null, entry.indirect ? 'בחירות עקיפות' : null, result ? h('span', { class: 'el-result' }, result) : null].filter(Boolean);
+      return parts.flatMap((part, index) => (index ? [' · ', part] : [part]));
+    }
+
     function row(entry, now, { past = false } = {}) {
       const words = DATA.describe(entry);
       const left = countdown(entry, now);
-      const result = past ? winnersText(entry) : '';
+      const details = rowDetails(entry, words, past);
       return h('li', null, h('button', { type: 'button', class: 'el-row', 'data-id': entry.id, onclick: () => openElection(entry) },
         flag(entry.country),
         h('span', { class: 'el-row-main' },
           h('span', { class: 'el-row-title' }, h('strong', null, entry.country.name), h('span', { class: 'el-kind' }, words.title)),
-          h('span', { class: 'el-row-sub' },
-            words.office || (entry.office ? english(entry.office) : null),
-            words.round ? ` · ${words.round}` : null,
-            entry.indirect ? ' · בחירות עקיפות' : null,
-            result ? h('span', { class: 'el-result' }, ` · ${result}`) : null),
+          details.length ? h('span', { class: 'el-row-sub' }, details) : null,
           h('span', { class: 'el-row-badges' }, badges(entry))),
         h('span', { class: 'el-row-when' }, h('b', null, shortWhen(entry)), left ? h('span', { class: `el-left ${left.tone}` }, left.text) : null)));
     }
@@ -721,7 +729,7 @@
           h('dd', null, whenText(entry), hebrew ? h('span', { class: 'muted' }, ` · ${hebrew}`) : null, left ? h('span', { class: `el-left ${left.tone}` }, left.text) : null),
           h('dt', null, 'מה בוחרים'),
           h('dd', null, words.office || (entry.office ? english(entry.office) : words.title), words.round ? ` · ${words.round}` : null,
-            words.office && entry.office ? h('span', { class: 'muted el-office-en' }, ' (', english(entry.office), ')') : null),
+            words.office && entry.office ? h('span', { class: 'muted el-office-en', dir: 'ltr', lang: 'en' }, entry.office) : null),
           entry.winners && entry.winners.length ? [h('dt', null, entry.winners.length === 1 ? 'הזוכה' : 'הזוכים'), h('dd', null, entry.winners.map(winner => winner.name).join(', '))] : null);
         const notes = [
           entry.approx && entry.start ? explain(entry.precision === 'month' ? 'המועד משוער: ידוע החודש, אבל היום עוד לא נקבע.' : 'המועד משוער: ייתכן שזה רק המועד האחרון לבחירות, או שהוא עוד לא נקבע סופית.') : null,

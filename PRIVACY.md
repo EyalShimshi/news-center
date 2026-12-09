@@ -17,17 +17,25 @@ doesn't collect, sell or share personal data.
   pages and documents open in your browser.
 - **News sites**: the RSS and Atom feeds of the news sources you have switched on, while the News
   tab (Android) or panel (Windows) is open. Tapping a headline opens the article in your browser.
-- **GitHub**: only when you tap a link to it (source code, updates, privacy, reporting a problem).
+- **For the elections view** (Windows) or tab (Android), while it's open: the list of elections this
+  project publishes on GitHub (`raw.githubusercontent.com`); Wikipedia (English and Hebrew) and
+  Wikidata, for the list when that copy is missing or old and for an election's summary; Wikimedia
+  Commons, for the flags; and Google News, to search for news about the elections. Wikipedia and
+  Wikidata are told the app's name and project address instead of a browser's User-Agent, as they
+  ask programs to do. Tapping a headline or a link opens it in your browser.
+- **GitHub**: the elections list above, and when you tap a link to it (source code, updates,
+  privacy, reporting a problem).
 
 ## What stays on your device
 
-Your channel list and order, news sources, settings, and the Knesset view's last tab. On Android, if the app crashes, the
+Your channel list and order, news sources, settings, the Knesset and elections views' last tabs, and
+the last list of elections (so the elections view works without a connection). On Android, if the app crashes, the
 details of the last crash are kept on the device so that you can copy them or send them as a
 GitHub issue; nothing is sent automatically.
 
 ## Permissions (Android)
 
-- **Internet** and **network state**: to play streams and load news.
+- **Internet** and **network state**: to play streams and load news and the elections.
 
 That's all: no location, contacts, storage, microphone or notifications.
 

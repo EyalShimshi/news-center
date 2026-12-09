@@ -2,7 +2,7 @@
 // the Knesset's live services: the Android page (android/app/src/main/assets/knesset/) on a phone in
 // dark and light colors and on a tablet, and the Windows dashboard (app/index.html) at 1600x900.
 // A small server stands in for the apps: it serves the pages and answers the Knesset requests the
-// way KnessetWeb.kt (/__fetch) and the desktop's fetch bridge do. Requests anywhere but this server
+// way SectionWeb.kt (/__fetch) and the desktop's fetch bridge do. Requests anywhere but this server
 // and the Knesset are refused, so no TV stream plays. Screenshots and results.json go to <out-dir>.
 // If the Knesset doesn't answer this machine, missing data is a warning, not a failure.
 // Usage: node knesset-web-test.mjs <out-dir>

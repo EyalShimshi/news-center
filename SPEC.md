@@ -42,6 +42,8 @@ Every request so far, in order, and where it stands on each platform.
 | R22 | The repository is now `news-center`: change everything from the old name to the new one | ✅ | ✅ |
 | R23 | Detach a stream from the program: take it out as a separate window and put it anywhere else | ✅ its own window (`D`): any monitor, on top of other apps, fullscreen on its monitor; its sound follows the mixer ([docs/rounds/04-own-windows.md](docs/rounds/04-own-windows.md)) | ✅ adapted: a pop-out button puts the channel in a floating picture-in-picture window, which goes anywhere on the screen (D-32) |
 | R24 | The plenum section is missing details from the Knesset's agenda page: the summary (תקציר), "בתמיכת הממשלה", the live agenda – everything relevant; and a calendar for a bigger overview | ✅ the plenum's full agenda and a calendar tab ([docs/rounds/05-agenda-and-calendar.md](docs/rounds/05-agenda-and-calendar.md)) | ✅ (the same files) |
+| R25 | A section of elections worldwide: their dates, recent news about them and everything | ✅ the elections view (`E`): coming elections with a countdown, recent ones, a calendar, news, a guide, and each election's details ([docs/rounds/06-world-elections.md](docs/rounds/06-world-elections.md)) | ✅ the Elections tab (the same files) |
+| R26 | It should keep working for a long time, without having to ask for fixes after a couple of months | ✅ nothing tied to a year; sources without keys, with fallbacks; a daily job publishes the list and emails the owner if it fails ([docs/elections-data.md](docs/elections-data.md)) | ✅ the same, and the APK's signing key fixed for good (D-45) |
 
 ## 3. Decision log
 
@@ -88,14 +90,23 @@ revisited.
 | D-36 | Summaries are cut to three lines, with "read more" on each item (only where the text is really cut) and "all summaries" for the page; opened summaries and lists stay open when the page refreshes itself, every minute while the plenum sits, and the refresh waits while someone types in the search | A Wednesday can have 20 bills with summaries of up to 1,900 characters each; reading one shouldn't be undone by the live refresh |
 | D-37 | The calendar is a month grid (Sunday on the right) from one open-data query for the month without agendas; the chosen day's agendas are asked for when it's chosen | With the agendas, a busy month's query takes 10 seconds instead of 2; counts and names are enough for the overview |
 | D-38 | Recess is marked from the working periods in `KNS_KnessetDates`, and the days between two Knessets are told apart; the calendar doesn't guess the Passover break | They're the only official dates in the data |
+| D-39 | The elections' dates come from English Wikipedia's yearly "national electoral calendar" pages, read as wikitext | The most complete free list of national elections, with exact dates, kept up to date by volunteers and written the same way since at least 2012. Wikidata knows fewer future elections, many with only a year, and gives a Hebrew name to 4 of 110; ElectionGuide has no open service |
+| D-40 | GitHub builds the elections list every day and publishes it on a `data` branch; the apps read it, build their own when it's missing or more than three days old, and keep the last one for when there's no connection | A change in Wikipedia's pages is fixed once, in the repository, and reaches every installed app the same day without a new release; and the apps still work if the job stops |
+| D-41 | Places get their Hebrew names, ISO codes and flags from a built-in table of 273 countries and territories made from Wikidata; others get Wikidata's labels | A country's Wikidata record is megabytes, too much to ask for on a phone for each name; names and flags rarely change |
+| D-42 | Flags are Wikimedia Commons pictures, 120 pixels wide, straight from its image server (the file's folder is in the table), with Commons' `Special:FilePath` as a fallback; not emoji | Windows doesn't draw flag emoji; 120 pixels is a size Wikimedia keeps ready, and `Special:FilePath` turns away some clients and follows renamed files |
+| D-43 | News comes from Google News RSS searches, in Hebrew and, where Hebrew coverage is thin, in English; a headline counts only if it names the place; sports and blocked sites are left out | No free news service covers Hebrew; Google News needs no key. The user asked for Hebrew, with English when there's little Hebrew coverage. A Hebrew search returns about ten items for a small country, some of them sport |
+| D-44 | Both apps name themselves (`NewsCenter (…)`) in the User-Agent of their requests to Wikipedia and Wikidata | Wikimedia answered 429 to the Windows app, which presented the browser's User-Agent from a program (the first CI run); its policy asks programs to name themselves. Other sites still get the browser's |
+| D-45 | The Android app is signed with a release key made on GitHub and kept only in the repository's secrets; every build fails unless its APK's certificate matches `.github/signing-key.sha256` | The cached build key never lasted: every release had a key of its own, so no update installed over the last. GitHub also turns off scheduled workflows in public repositories after 60 days without activity, and tools that keep them alive have been taken down by GitHub, so nothing may depend on a schedule |
+| D-46 | No poll numbers in the elections view; a link to Wikipedia's polls page when it exists | No free source covers every country's polls, and Wikipedia's poll tables differ from page to page |
 
 ## 4. Architecture (Android)
 
 ```
-MainActivity ── NewsCenterApp (Compose: Watch · Channels · News · Knesset · Settings, fullscreen, PiP)
+MainActivity ── NewsCenterApp (Compose: Watch · Channels · News · Knesset · Elections · Settings, fullscreen, PiP)
       │                 │                                  │
-      │                 │              KnessetWeb (WebView: assets/knesset/ + app/knesset*.{js,css},
-      │                 │                 /__fetch → Http, KnessetFetch) · RecordingPlayer (Media3)
+      │                 │              SectionWeb ×2 (WebView: assets/knesset/ + app/knesset*.{js,css},
+      │                 │                 assets/elections/ + app/elections*.{js,css};
+      │                 │                 /__fetch → Http, KnessetFetch / ElectionsFetch) · RecordingPlayer (Media3)
       └── NewsCenterViewModel ──────────────┬── ChannelStore (prefs) ← assets/channels.json
             │  availability, mix,        ├── NewsController ── NewsStore (prefs) ← assets/news.json
             │  spotlight/fullscreen,     ├── KnessetDiscovery ── Http (HttpURLConnection) ── jsoup
@@ -140,12 +151,18 @@ MainActivity ── NewsCenterApp (Compose: Watch · Channels · News · Knesset
 - On Android one channel at a time can float (picture-in-picture is one window per app); on
   Windows every channel can have its own window.
 - Some streams are geo-restricted to Israel.
-- The CI signing key lives in the Actions cache (see MAINTAINING.md).
+- Going from version 1.4.0 or earlier to 1.5.0 needs one uninstall on Android (D-45); later
+  versions install over each other.
 - The Knesset view depends on the Knesset's data services, one of them undocumented; if the Knesset
   changes them, the affected parts show "couldn't load" (see docs/knesset-data.md). A recording
   pauses when you leave the app.
 - A sitting's votes reach the open data hours after the vote, so a live sitting's items show their
   votes only later. The calendar doesn't mark the Passover break (it isn't in the Knesset's data).
+- The elections view is as current as Wikipedia's election calendars, which volunteers write and
+  which can lag behind an announcement or change. Few elections have a Hebrew Wikipedia article, so
+  many summaries are in English; Wikidata names the winners of few elections; there are no poll
+  numbers (D-46). The daily job is a scheduled workflow, which GitHub turns off after 60 days
+  without activity in the repository; the apps then build the list themselves.
 
 ## 7. Next options
 
@@ -153,4 +170,5 @@ MainActivity ── NewsCenterApp (Compose: Watch · Channels · News · Knesset
 2. A home-screen widget or quick settings tile for the Knesset Channel.
 3. Remote channel/news lists (download updated `channels.json` from this repository) so fixes reach
    installed apps without a new APK, like Shidur's catalog.
-4. A release signing key, then Google Play or F-Droid.
+4. Google Play or F-Droid (the app now has a permanent release key).
+5. Follow an election: a notice the day before and on the day, and when results come in.

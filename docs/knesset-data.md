@@ -9,8 +9,8 @@ Everything here was checked against the live services in November 2026, in the f
 
 Both answer plain HTTPS requests; neither sends CORS headers, so the apps read them through their
 own fetch bridges: the Windows app's window (`host.fetchText` in `app/app.js`), and on Android the
-page's `/__fetch` requests, which `KnessetWeb.kt` answers for HTTPS addresses on knesset.gov.il
-only.
+page's `/__fetch` requests, which `SectionWeb.kt` answers for HTTPS addresses on knesset.gov.il
+only (`KnessetFetch.kt`).
 
 | | Open data (OData v4) | The website's own API |
 |---|---|---|

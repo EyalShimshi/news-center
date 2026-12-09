@@ -11,15 +11,23 @@ How the project is built, released, signed and kept working. For what the apps d
 | `android/app/src/main/assets/channels.json` | Built-in channels for Android |
 | `android/app/src/main/assets/news.json` | Built-in news sources for Android |
 | `android/app/src/main/assets/page-helper.js` | Runs inside web-page channels (Channel 12) on Android |
-| `android/app/src/main/assets/knesset/` | The Android Knesset tab's page: `index.html`, `android.css` (phone layout, the app's colors) and `android.js` (connects it to the app). The build adds the three shared files below |
+| `android/app/src/main/assets/knesset/` | The Android Knesset tab's page: `index.html`, `android.css` (phone layout and the app's colors, for the elections tab too) and `android.js` (connects it to the app). The build adds the three shared Knesset files below |
+| `android/app/src/main/assets/elections/` | The Android Elections tab's page: `index.html` (with the Knesset page's styles) and `android.js`. The build adds the three shared elections files below |
 | `app/` | The Windows app's dashboard (HTML/JS); `app/channels.js` and `app/news.js` are its built-in lists |
 | `app/knesset.js`, `app/knesset-guide.js`, `app/knesset.css` | The Knesset view both apps show, its Hebrew guide (glossary, bill stages, links) and its styles |
+| `app/elections.js`, `app/elections-data.js`, `app/elections.css` | The elections view both apps show, the code that reads its sources (shared with GitHub's daily job) and its styles |
 | `docs/knesset-data.md` | The Knesset's website and data services, as the Knesset view uses them: endpoints, codes, quirks. Start here when the Knesset changes something |
+| `docs/elections-data.md` | Where the elections view's data comes from, the list's format, the daily job, and what to do when a source changes |
 | `host/` | The Windows app's window (C#, WebView2); `host\build.cmd` builds `NewsCenter.exe` |
 | `.github/workflows/build.yml` | CI: builds, tests and publishes both apps |
+| `.github/workflows/elections-data.yml` | Every day: builds the elections list and publishes it on the `data` branch |
+| `.github/workflows/create-signing-key.yml` | Makes a new release key, only if the app ever needs one (see "Signing") |
+| `.github/signing-key.sha256` | The app's signing certificate's SHA-256; every build checks its APK against it |
 | `.github/scripts/smoke-test.sh` | Runs the Android release APK on an emulator before anything is published |
-| `.github/scripts/desktop-window-test.mjs` | Runs the built `NewsCenter.exe` on Windows and checks a channel in its own window, driving both windows through the browser's debugging port |
+| `.github/scripts/desktop-window-test.mjs` | Runs the built `NewsCenter.exe` on Windows and checks a channel in its own window, driving both windows through the browser's debugging port, then the elections view |
 | `.github/scripts/knesset-web-test.mjs` | Tests the Knesset view on a phone, a tablet and the desktop against the Knesset's live services |
+| `.github/scripts/elections-data.mjs` | Builds and checks the elections list (the daily job, and every build as a test) |
+| `.github/scripts/elections-web-test.mjs` | Tests the elections view on a phone, a tablet and the desktop against its live sources |
 
 ## How builds and releases work
 
@@ -28,12 +36,14 @@ GitHub Actions is the build machine; nothing needs to be installed locally.
 Every push to `main` runs **Build** (`build.yml`); so does every push to a `dev/…` branch, which
 builds and tests the same way but publishes nothing:
 
-1. **android**: `gradle assembleRelease` (R8 on), `gradle testDebugUnitTest`, then a smoke test on
+1. **android**: `gradle assembleRelease` (R8 on, signed with the app's release key from the
+   repository's secrets), a check that the APK is signed with the app's key
+   (`.github/signing-key.sha256`; see "Signing"), `gradle testDebugUnitTest`, then a smoke test on
    an Android 14 emulator: open the app, play a public test stream from a
    `newscenter://play?url=…` link, open every tab and Settings, pop the test stream out into a
-   floating window (picture-in-picture) and back, go to the home screen. The Knesset
-   tab must show its first page (the Knesset not answering the emulator is only a warning) without
-   script errors. Any crash fails
+   floating window (picture-in-picture) and back, go to the home screen. The Knesset and Elections
+   tabs must show their first page (their sources not answering the emulator is only a warning)
+   without script errors. Any crash fails
    the job (decoded with the build's R8 mapping file). Screenshots are kept as `smoke-*.png`.
    The emulator draws with **Lavapipe** (`-gpu lavapipe`), its current software renderer: with
    the older SwiftShader modes the whole emulator froze and quit seconds after the test stream
@@ -52,10 +62,11 @@ builds and tests the same way but publishes nothing:
    own window and plays there; S, M and "hear only this" in the window change the main window's
    mixer and come back; pin (checked with Windows itself), fullscreen and `Esc`; the window's back
    button, closing the window as a user does and as another program does all put the channel back;
-   after a restart it reopens in its window. Screenshots of both pages and of the desktop: the run's
+   after a restart it reopens in its window. Then the elections view must show its list, read
+   through the window's own fetch bridge. Screenshots of both pages and of the desktop: the run's
    `desktop-test` artifact. Only then is `news-center-windows-N.zip` made (`NewsCenter.exe`, `app/`,
    `DESKTOP.md` as `README.md`, `LICENSE`).
-3. **knesset-web**: `knesset-web-test.mjs` opens the Knesset view in headless Chrome, as the
+3. **Knesset and elections views** (`knesset-web`): `knesset-web-test.mjs` opens the Knesset view in headless Chrome, as the
    Android page on a phone (dark and light colors) and a tablet and as the Windows dashboard,
    against the Knesset's live services: every tab and detail, the back gesture, watching and
    recordings handed to the app, nothing wider than the screen, no script errors, no request to a
@@ -65,8 +76,16 @@ builds and tests the same way but publishes nothing:
    chosen, a plenum day's topics, and working month arrows and arrow keys. A small server stands in
    for the apps' fetch bridges with the same rules, and requests anywhere but the Knesset are
    refused. When the Knesset doesn't answer GitHub's machines, missing data is a warning.
-   Screenshots: the run's `knesset-web` artifact.
-4. **publish** (main and tags only): if the Android job and the Knesset view test passed, a
+   Screenshots: the run's `knesset-web` artifact. Then `elections-data.mjs` builds the elections
+   list as the daily job does (a list that doesn't pass its checks fails the job), and
+   `elections-web-test.mjs` tests the elections view the same way: the calendar parser on a sample
+   page, every coming election listed in order, the next ones with a countdown, filters and search,
+   an election's details (Wikipedia's summary, news, links), the recent elections, the calendar's
+   election days, the news, the guide, the back gesture, nothing wider than the screen, no script
+   errors, nothing from a blocked site. The published list is played by the test's server: missing
+   (the page builds the list), current (used as it is), old (built again), and no connection at all
+   (the list saved on the device, said so). Screenshots: the run's `elections-web` artifact.
+4. **publish** (main and tags only): if the Android job and the web views' tests passed, a
    **pre-release** named "News Center build N" (tag
    `build-N`) with `news-center-N.apk`, `mapping-N.zip`, the Windows zip (if that job passed) and the
    smoke-test screenshots.
@@ -86,20 +105,22 @@ Build errors and test failures are copied into the run's **Summary** page.
 
 Android only installs an update signed with the same key as the installed app.
 
-- **Now:** every build is signed with one key that CI creates once and keeps in the Actions cache
-  (`newscenter-debug-keystore-v1`). The weekly scheduled run touches the cache so GitHub never evicts
-  it (unused caches go after 7 days). If it is ever lost, the next build creates a new key and
-  phones must uninstall once before installing it. (The key was made anew with the move to the
-  News Center name, when the app's package name changed too, so no update crossed it anyway.)
-- **Risk:** the repository is public, and Actions caches are not secrets: a workflow run from a
-  fork's pull request can read caches of the default branch. In **Settings → Actions → General →
-  Fork pull request workflows**, choose **Require approval for all external contributors**, and
-  never approve a run that changes `.github/`.
-- **Moving to a release key** (recommended before sharing widely or publishing to a store): run the
-  **Create release signing key** workflow from the Actions tab, download its artifact, add
-  `RELEASE_KEYSTORE_BASE64.txt` and `RELEASE_KEYSTORE_PASSWORD.txt` as repository secrets
-  `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD`, keep the zip somewhere safe, and
-  delete the artifact. Builds then use the release key; installed copies must be uninstalled once.
+- **The app's key** (from version 1.5.0): an RSA 4096 key made on GitHub in December 2026 and kept
+  only in the repository's secrets, `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD`
+  (alias `newscenter`). It was sealed for the secrets on GitHub's machine, so it never existed
+  anywhere else; GitHub doesn't show secrets again, and nobody needs to. Its certificate's SHA-256
+  is in `.github/signing-key.sha256`, and every build fails if its APK is signed with anything else,
+  so an APK that wouldn't install over the app is never published.
+- **Before 1.5.0** every release was signed with a different throwaway key: the key CI was meant to
+  keep in the Actions cache never lasted from one release to the next. Going from any earlier
+  version to 1.5.0 needs one uninstall; from then on, updates install over each other.
+- **If the key is ever lost** (the secrets deleted): run **Create release signing key** from the
+  Actions tab, add its two files as the secrets, put the SHA-256 it prints in
+  `.github/signing-key.sha256`, and keep its zip somewhere safe. Phones must uninstall once.
+- **A fork** has no secrets: its builds sign with a throwaway key and say so in a warning.
+
+The secrets are safe from pull requests: a workflow run from a fork's pull request doesn't get the
+repository's secrets.
 
 ## Channels and news sources
 
@@ -151,8 +172,8 @@ One view for both apps: `app/knesset.js` (the view), `app/knesset-guide.js` (its
 
 - **Windows:** `app/index.html` loads them; `app/app.js` creates the view with
   `NewsCenterKnesset(api)` and answers its requests through the window's fetch bridge.
-- **Android:** the Gradle task `sharedKnessetAssets` (`android/app/build.gradle.kts`) copies the
-  three files into the APK beside `assets/knesset/index.html`. `KnessetWeb.kt` loads that page in
+- **Android:** the Gradle task `sharedWebAssets` (`android/app/build.gradle.kts`) copies the
+  three files into the APK beside `assets/knesset/index.html`. `SectionWeb.kt` loads that page in
   one WebView kept for the app's lifetime, and answers `/__fetch?u=<address>` through `Http` for
   HTTPS addresses on knesset.gov.il only (`KnessetFetch`), with blocked sites refused at every
   redirect. `android.js` gives the view the same `api` with `embedded: true` (the view never
@@ -163,6 +184,26 @@ One view for both apps: `app/knesset.js` (the view), `app/knesset-guide.js` (its
 The `api` is described at the top of `knesset.js`; anything new the view needs from its host
 belongs there and in both hosts. What the Knesset's services offer, and their quirks, is in
 [docs/knesset-data.md](docs/knesset-data.md).
+
+## The elections view
+
+Built like the Knesset view, and with its styles: `app/elections.js` (the view),
+`app/elections-data.js` (reads the sources; the same file runs in GitHub's daily job) and
+`app/elections.css`.
+
+- **Windows:** `app/index.html` loads them; `app/app.js` creates the view with
+  `NewsCenterElections(api)` (`E`), one of the two views open at a time.
+- **Android:** `sharedWebAssets` copies the three files beside `assets/elections/index.html`, which
+  also loads `../knesset/knesset.css` and `../knesset/android.css`. A second `SectionWeb` answers
+  `/__fetch` for the elections' sites only (`ElectionsFetch`), and passes the blocked sites in the
+  page's address so their news is left out. `ElectionsScreen.kt` is the tab.
+- **Both apps** name themselves to Wikipedia and Wikidata instead of using the browser's
+  User-Agent (`MainForm.cs`, `Http.kt`): Wikimedia answers 429 otherwise.
+
+The list comes from Wikipedia's election calendars; **Elections data**
+(`.github/workflows/elections-data.yml`) builds it every day and publishes it on the `data` branch,
+and the apps fall back to building it themselves. If that job fails, GitHub emails the owner; what
+to look at is in [docs/elections-data.md](docs/elections-data.md#when-something-breaks).
 
 ## Checking changes before pushing
 

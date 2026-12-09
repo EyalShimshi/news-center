@@ -1,40 +1,47 @@
-## News Center 1.4.0
+## News Center 1.5.0
 
-The Knesset view gets **the plenum's full agenda** and **a calendar**, in both apps.
+A new **elections** section in both apps: the national elections around the world, in Hebrew.
 
-### Windows and Android (the Knesset view, `K` on Windows, the Knesset tab on Android)
+> **Android: uninstall the old version once.** 1.5.0 is the first version signed with the app's
+> permanent key. Earlier versions were each signed with a different key, so Android won't install
+> 1.5.0 over them: uninstall News Center, then install `news-center-v1.5.0.apk` (its channel
+> choices and settings start fresh). From now on every version installs over the previous one.
 
-- **מליאה (Plenum): the full agenda**, as the Knesset publishes it on its agenda page, for the
-  current sitting (today's, else the next one once its agenda is out, else the last one), topic by
-  topic. Every item shows:
-  - its letter and name, and its number (פ/… for a private bill, כ-… for a committee's);
-  - **בתמיכת הממשלה** when the government supports it;
-  - the initiators, and the committee that prepared it;
-  - who presents it or gives its reasons, and who answers for the government;
-  - the secretariat's notes (an exemption from the tabling period, combined answers, attached bills,
-    one vote for several items);
-  - the **summary (תקציר)**, cut to three lines until you open it (or open them all at once), with
-    the legal adviser's notes, such as a required majority of 61;
-  - the text of the bill or question, extra documents, the bill's legislative stages, its votes,
-    and its speakers with their minutes.
-- **While the plenum sits**: the topic and item being discussed, who is speaking now and who's
-  next, which items are done, and a button to jump to the current item. The page refreshes itself
-  every minute, keeping what you opened. Today's page shows the same on its plenum card.
-- Arrows move to earlier and later sittings; a long agenda has a search. Items taken off the agenda
-  are struck through. A sitting's details now show this agenda too, beside its votes, tabled bills
-  and record.
-- **לוח שנה (Calendar)**, a new tab: a month at a glance, with the Hebrew dates. Each day shows
-  the plenum sitting and its time, how many committee sessions there are, holidays, and the
-  Knesset's recess. The month's totals are at the top. Choose a day (tap, click or arrow keys) to see
-  its sitting with its topics and every committee session with its agenda, and move between months
-  with the arrows.
-- The guide explains how to read the plenum's agenda, and the glossary has 8 new terms (55 in all),
-  such as בתמיכת הממשלה, פטור מחובת הנחה, הצמדה, מנמק ומשיב and שאילתה דחופה.
+### Windows and Android (`E` on Windows, the Elections tab on Android)
+
+- **הקרובות (Coming)**: the next elections as cards with a countdown, then every coming national
+  election by month – presidents, parliaments and referendums – with the place's flag, what is
+  elected, the date and how far away it is; second rounds, indirect elections, approximate dates and
+  places without full recognition are marked, and elections without a date yet come last. Filter by
+  kind or search a place.
+- **לאחרונה (Recent)**: the elections of the last few months, newest first, with the winners where
+  they're known.
+- **לוח שנה (Calendar)**: a month at a glance with each day's flags and the Hebrew dates; choose a
+  day for its elections.
+- **חדשות (News)**: the latest headlines about each election from three weeks ago to six weeks
+  ahead, in Hebrew, with English ones where Hebrew coverage is thin.
+- **מדריך (Guide)**: the kinds of elections and other terms, where the data comes from, and links.
+- **An election's details**: when (with the Hebrew date) and what is elected, the opening of its
+  Wikipedia article, its latest news, and links to the article, the polls page when there is one,
+  and the year's calendar.
+
+### Built to keep working
+
+- The dates come from Wikipedia's election calendars, which volunteers keep up to date. GitHub
+  builds the list every day and publishes it; the apps read it, build it themselves when it's
+  missing or old, and keep the last list for when there's no connection. If Wikipedia changes its
+  pages, one fix in the repository reaches every installed app the same day, without a new version.
+- Nothing is tied to a year, and no source needs a key or an account. If the daily job ever fails,
+  GitHub emails the repository's owner.
+- Both apps name themselves to Wikipedia and Wikidata, as those sites ask programs to do.
+- Every APK is now signed with the app's permanent key, and every build checks it, so an update
+  that wouldn't install over the app is never published.
 
 ### Downloads
 
-- Windows: `news-center-windows-v1.4.0.zip` – unzip and run `NewsCenter.exe` (Windows 10 or 11). See
+- Windows: `news-center-windows-v1.5.0.zip` – unzip and run `NewsCenter.exe` (Windows 10 or 11). See
   [DESKTOP.md](https://github.com/EyalShimshi/news-center/blob/main/DESKTOP.md).
-- Android: `news-center-v1.4.0.apk` (Android 12 or newer); installs over 1.3.0.
+- Android: `news-center-v1.5.0.apk` (Android 12 or newer); uninstall an earlier version first (see
+  above).
 
-`mapping-v1.4.0.zip` decodes Android crash reports from this version.
+`mapping-v1.5.0.zip` decodes Android crash reports from this version.

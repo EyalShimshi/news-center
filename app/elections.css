@@ -65,7 +65,8 @@
 .el-next-kind { color: var(--kn-text-2, #c9d0de); font-size: 13px; }
 .el-next-when { font-size: 12.5px; }
 
-/* Elections by month, one row each. */
+/* Elections by month, one row each; on a wide screen the list stays narrow enough to read across. */
+.kn-page.el-page { max-width: 960px; }
 .el-months { display: flex; flex-direction: column; gap: 18px; }
 .el-month h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
 .el-month-count { font-size: 12px; font-weight: 400; }
@@ -147,7 +148,8 @@
 .el-facts dt { color: var(--muted); font-weight: 600; }
 .el-facts dd { margin: 0; }
 .el-facts .el-left { margin-inline-start: 8px; }
-.el-office-en { font-size: 12.5px; }
+/* The office in English, on a line of its own under the Hebrew (mixed in one line, brackets go astray). */
+.el-office-en { display: block; font-size: 12.5px; text-align: right; }
 .el-summary p { margin: 0 0 10px; font-size: 14px; line-height: 1.65; }
 .el-summary.is-en p { font-size: 13.5px; }
 .el-detail-news h4 { margin: 12px 0 6px; color: var(--muted); font-size: 12.5px; }

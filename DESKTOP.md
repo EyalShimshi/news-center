@@ -6,8 +6,9 @@
 A desktop multiview dashboard for live TV. It plays several channels side by side
 in its own window, with mixer-style **M** (mute) and **S** (solo) buttons, a
 volume slider that goes up to 200%, a live audio meter for every channel, a
-News panel with headlines from the news sites you pick, and a **Knesset view**
-that explains the Knesset's day in plain Hebrew. Any channel can also move out
+News panel with headlines from the news sites you pick, a **Knesset view**
+that explains the Knesset's day in plain Hebrew, and an **elections view** with
+the national elections around the world. Any channel can also move out
 to a window of its own, to put anywhere.
 
 ## Start
@@ -101,8 +102,9 @@ If a network's web filter blocks a site, its row in the list says so.
 
 Some sites are blocked in News Center altogether (the list is `BLOCKED_DOMAINS` in
 `app/app.js` and `BlockedDomains` in `host/src/MainForm.cs`): they can't be added
-as a source or a channel, saved ones are dropped, and the window refuses every
-request to them – pages, frames, feeds, redirects and links.
+as a source or a channel, saved ones are dropped, the elections view leaves out
+news from them, and the window refuses every request to them – pages, frames,
+feeds, redirects and links.
 
 ## The Knesset view
 
@@ -132,6 +134,33 @@ The data comes straight from the Knesset: its open-data service and its website'
 own data service, through the window's fetch bridge. What they offer and how News
 Center uses them is in [docs/knesset-data.md](docs/knesset-data.md). The Android
 app shows the same view, from the same files, in its Knesset tab.
+
+## The elections view
+
+**Elections** in the title bar (or `E`) opens a full-window view, in Hebrew, of the
+national elections around the world: presidents, parliaments and referendums. The
+channels keep playing underneath; `E` or `Esc` brings them back, `K` switches to
+the Knesset view, and `F5` refreshes.
+
+| Tab | What it shows |
+| --- | --- |
+| הקרובות (Coming) | The next elections as cards with a countdown, then every coming election by month: the place with its flag, what is elected (in Hebrew where the office is a common one), the date and how far away it is, and notes such as the round, indirect elections, an approximate date or a place without full recognition. Elections whose date isn't set yet come last. Filter by kind (presidential, parliament, referendums, others) or search a place |
+| לאחרונה (Recent) | The elections of the last few months, newest first, with the winners where Wikidata has them |
+| לוח שנה (Calendar) | A month at a glance with the Hebrew dates: the flags of each day's elections. Choose a day (click, or the arrow keys) to list them below; the arrows move between months |
+| חדשות (News) | The latest headlines about the elections from three weeks ago to six weeks ahead, each election with its own: Hebrew ones, and English ones when there are few in Hebrew |
+| מדריך (Guide) | What's here, the kinds of elections and other terms, where the data comes from, and links (Wikipedia's election calendars, ElectionGuide, voter turnout, the world's parliaments, Israel's Central Elections Committee) |
+
+An election's details show when (with the Hebrew date) and what is elected, the
+opening of its Wikipedia article (in Hebrew when there is one, else in English),
+its latest news, and links: the article, the polls page when Wikipedia has one,
+the place's other elections and the year's calendar. Links open in your browser.
+
+The dates come from Wikipedia's yearly election calendars, which volunteers keep
+up to date. GitHub builds the list every day and publishes it; the view reads that
+copy, builds the list itself when the copy is missing or old, and keeps the last
+list for when there's no connection. How it all works, and what to do when a
+source changes: [docs/elections-data.md](docs/elections-data.md). The Android app
+shows the same view, from the same files, in its Elections tab.
 
 ## Sound
 
@@ -230,6 +259,7 @@ grid.
 | `R` | Reload the selected channel |
 | `N` | Show or hide the news |
 | `K` | Open or close the Knesset view (in it: `F5` refreshes, `Esc` closes the details, then the view) |
+| `E` | Open or close the elections view (in it: `F5` refreshes, `Esc` closes the details, then the view) |
 | `F5` | Refresh everything |
 | `C` | Channel manager |
 | `Esc` | Leave fullscreen, close panels, put back a channel you're dragging |
@@ -258,6 +288,7 @@ channel list as JSON. To ship a channel with the project, add it to
 | `NewsCenter.exe` | The app window (built from `host/`) |
 | `app/` | The dashboard: `index.html`, `styles.css`, `app.js`, `channels.js` (built-in channels), `news.js` (built-in news sources) |
 | `app/knesset.js`, `app/knesset-guide.js`, `app/knesset.css` | The Knesset view, its Hebrew guide (glossary, bill stages, links) and its styles; the Android app's Knesset tab uses the same three files |
+| `app/elections.js`, `app/elections-data.js`, `app/elections.css` | The elections view, the code that reads its sources (shared with GitHub's daily job), and its styles; the Android app's Elections tab uses the same three files |
 | `app/page-helper.js` | Runs inside web-page channels (sound, player-only view, meter) |
 | `host/src/` | C# source of the windows: `MainForm.cs` (the main window), `ChannelWindow.cs` (a channel's own window) |
 | `host/build.cmd` | Rebuilds `NewsCenter.exe`; downloads the C# compiler and WebView2 SDK from nuget.org on first use |
