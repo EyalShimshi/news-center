@@ -47,15 +47,17 @@ jobs:
           keytool -exportcert -keystore release.keystore -storepass "$password" -alias newscenter -file cert.der
           echo "CERT_SHA256=$(sha256sum cert.der | cut -d ' ' -f 1)"
           npm install --no-save --no-audit --no-fund --silent libsodium-wrappers@0.7
-          cat > seal.mjs <<'EOF'
-          import sodium from 'libsodium-wrappers';
-          import { readFileSync } from 'node:fs';
-          await sodium.ready;
-          const { key_id: keyId, key } = JSON.parse(readFileSync('.github/secrets-public-key.json', 'utf8'));
-          const seal = text => sodium.to_base64(sodium.crypto_box_seal(sodium.from_string(text), sodium.from_base64(key, sodium.base64_variants.ORIGINAL)), sodium.base64_variants.ORIGINAL);
-          console.log(`KEY_ID=${keyId}`);
-          console.log(`SEALED_KEYSTORE=${seal(readFileSync('release.keystore').toString('base64'))}`);
-          console.log(`SEALED_PASSWORD=${seal(process.env.KEY_PASSWORD)}`);
+          # CommonJS: the package's ES module build doesn't load.
+          cat > seal.cjs <<'EOF'
+          const sodium = require('libsodium-wrappers');
+          const { readFileSync } = require('node:fs');
+          sodium.ready.then(() => {
+            const { key_id: keyId, key } = JSON.parse(readFileSync('.github/secrets-public-key.json', 'utf8'));
+            const seal = text => sodium.to_base64(sodium.crypto_box_seal(sodium.from_string(text), sodium.from_base64(key, sodium.base64_variants.ORIGINAL)), sodium.base64_variants.ORIGINAL);
+            console.log(`KEY_ID=${keyId}`);
+            console.log(`SEALED_KEYSTORE=${seal(readFileSync('release.keystore').toString('base64'))}`);
+            console.log(`SEALED_PASSWORD=${seal(process.env.KEY_PASSWORD)}`);
+          });
           EOF
-          KEY_PASSWORD="$password" node seal.mjs
+          KEY_PASSWORD="$password" node seal.cjs
           rm -f release.keystore cert.der
