@@ -2,11 +2,23 @@ package io.github.eyalshimshi.newscenter
 
 import io.github.eyalshimshi.newscenter.data.BLOCKED_DOMAINS
 import io.github.eyalshimshi.newscenter.data.ElectionsFetch
+import io.github.eyalshimshi.newscenter.data.namesItself
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ElectionsFetchTest {
+
+    // Wikimedia turns away programs that present a browser's User-Agent, so the app names itself there.
+    @Test
+    fun wikimediaSitesGetTheAppsOwnName() {
+        assertTrue(namesItself("https://en.wikipedia.org/w/api.php"))
+        assertTrue(namesItself("https://www.wikidata.org/w/api.php"))
+        assertTrue(namesItself("https://upload.wikimedia.org/x.png"))
+        assertFalse(namesItself("https://news.google.com/rss/search?q=x"))
+        assertFalse(namesItself("https://wikipedia.org.example.com/"))
+        assertFalse(namesItself("https://notwikipedia.org/"))
+    }
 
     @Test
     fun theElectionSourcesAreAllowed() {

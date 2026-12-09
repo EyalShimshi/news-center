@@ -72,7 +72,10 @@ const isFlagPicture = url => ['upload.wikimedia.org', 'commons.wikimedia.org'].i
 const pageStatus = status => ((status >= 100 && status <= 299) || (status >= 400 && status <= 599) ? status : 502);
 
 const upstream = [];
-// Like Http.kt: redirects followed one at a time, each checked against the blocked sites.
+// Like Http.kt: redirects followed one at a time, each checked against the blocked sites; on
+// Wikimedia's sites the app names itself, elsewhere it presents the browser's User-Agent.
+const APP_UA = 'NewsCenter/test (https://github.com/EyalShimshi/news-center; Android app)';
+const namesItself = url => ['wikipedia.org', 'wikidata.org', 'wikimedia.org'].some(domain => hostOf(url) === domain || hostOf(url).endsWith(`.${domain}`));
 async function siteFetch(url) {
   let current = url;
   for (let hop = 0; hop <= 5; hop++) {
@@ -80,7 +83,7 @@ async function siteFetch(url) {
     const started = Date.now();
     const response = await fetch(current, {
       redirect: 'manual',
-      headers: { 'User-Agent': PHONE_UA, 'Accept-Language': 'he-IL,he;q=0.9,en;q=0.8' },
+      headers: { 'User-Agent': namesItself(current) ? APP_UA : PHONE_UA, 'Accept-Language': 'he-IL,he;q=0.9,en;q=0.8' },
       signal: AbortSignal.timeout(20000),
     });
     const location = response.headers.get('location');

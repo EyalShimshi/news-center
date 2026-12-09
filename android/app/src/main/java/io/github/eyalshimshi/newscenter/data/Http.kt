@@ -8,6 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URISyntaxException
 import java.nio.charset.Charset
+import java.util.Locale
 import kotlin.math.min
 
 const val REPOSITORY_URL = "https://github.com/EyalShimshi/news-center"
@@ -18,6 +19,20 @@ const val PRIVACY_POLICY_URL = "$REPOSITORY_URL/blob/main/PRIVACY.md"
 /** Used when the system WebView can't tell its own User-Agent (for example while it updates). */
 val FALLBACK_USER_AGENT: String =
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 NewsCenter/${BuildConfig.VERSION_NAME}"
+
+/**
+ * What the app calls itself on Wikimedia's sites (Wikipedia, Wikidata), which turn away programs
+ * that present a browser's User-Agent and ask them to name themselves instead.
+ */
+val APP_USER_AGENT: String = "NewsCenter/${BuildConfig.VERSION_NAME} ($REPOSITORY_URL; Android app)"
+
+private val SELF_NAMING_DOMAINS = listOf("wikipedia.org", "wikidata.org", "wikimedia.org")
+
+/** True for an address on Wikimedia's sites, where the app gives its own name ([APP_USER_AGENT]). */
+fun namesItself(url: String): Boolean {
+    val host = hostName(url).lowercase(Locale.ROOT).trimEnd('.')
+    return SELF_NAMING_DOMAINS.any { host == it || host.endsWith(".$it") }
+}
 
 /** A text response: the status, the address it finally came from, and the decoded body. */
 data class TextResponse(val status: Int, val url: String, val text: String) {
@@ -59,7 +74,7 @@ class Http(private val userAgent: () -> String) {
                 connection.readTimeout = timeoutMs
                 connection.instanceFollowRedirects = false
                 connection.useCaches = false
-                connection.setRequestProperty("User-Agent", userAgent())
+                connection.setRequestProperty("User-Agent", if (namesItself(address)) APP_USER_AGENT else userAgent())
                 connection.setRequestProperty("Accept-Language", "he-IL,he;q=0.9,en;q=0.8")
                 val code = connection.responseCode
                 val location = connection.getHeaderField("Location")

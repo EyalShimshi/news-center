@@ -30,6 +30,11 @@ sealed class MainForm : Form
     // Sites News Center never contacts: no page, frame, image, fetch, redirect or browser link.
     static readonly string[] BlockedDomains = { "srugim.co.il" };
 
+    // Wikimedia's sites (Wikipedia, Wikidata) turn away programs that present a browser's
+    // User-Agent and ask them to name themselves instead, which the elections view's requests do.
+    const string AppUserAgent = "NewsCenter (https://github.com/EyalShimshi/news-center; Windows app)";
+    static readonly string[] SelfNamingDomains = { "wikipedia.org", "wikidata.org", "wikimedia.org" };
+
     static readonly HttpClient Http = CreateHttpClient();
     static readonly Regex DeclaredCharset = new(@"<\?xml[^>]*?\bencoding\s*=\s*[""']([\w.:-]+)|<meta[^>]+?charset\s*=\s*[""']?([\w.:-]+)", RegexOptions.IgnoreCase);
     static readonly HashSet<string> EditMenuItems = new(StringComparer.OrdinalIgnoreCase)
@@ -430,7 +435,8 @@ sealed class MainForm : Form
             {
                 if (IsBlocked(uri.AbsoluteUri)) throw new ArgumentException("This site is blocked in News Center.");
                 using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-                if (!string.IsNullOrEmpty(userAgent)) request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+                var agent = OnDomain(uri, SelfNamingDomains) ? AppUserAgent : userAgent;
+                if (!string.IsNullOrEmpty(agent)) request.Headers.TryAddWithoutValidation("User-Agent", agent);
                 request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/rss+xml,application/atom+xml,application/xml;q=0.9,text/xml;q=0.9,application/json;q=0.9,*/*;q=0.8");
                 request.Headers.TryAddWithoutValidation("Accept-Language", "he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7");
                 using var response = await Http.SendAsync(request);
@@ -580,11 +586,14 @@ sealed class MainForm : Form
     static Uri HttpUri(string address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? uri : null;
 
-    static bool IsBlocked(string address)
+    static bool IsBlocked(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) && OnDomain(uri, BlockedDomains);
+
+    // True when the address is on one of the domains or a subdomain of one.
+    static bool OnDomain(Uri uri, string[] domains)
     {
-        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri)) return false;
         var host = uri.Host.TrimEnd('.').ToLowerInvariant();
-        foreach (var domain in BlockedDomains)
+        foreach (var domain in domains)
         {
             if (host == domain || host.EndsWith("." + domain, StringComparison.Ordinal)) return true;
         }
