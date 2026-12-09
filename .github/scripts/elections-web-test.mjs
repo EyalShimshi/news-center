@@ -56,9 +56,10 @@ const hostOf = url => {
 };
 const isBlocked = url => BLOCKED.some(domain => hostOf(url) === domain || hostOf(url).endsWith(`.${domain}`));
 // ElectionsFetch.kt: HTTPS to these sites, and the published list in this project's repository.
+// Like Android's URL parser, an address with characters a URL may not have (a raw "|") is refused.
 const SITES = ['en.wikipedia.org', 'he.wikipedia.org', 'www.wikidata.org', 'news.google.com'];
 const isAllowed = url => {
-  if (!url.startsWith('https://') || isBlocked(url)) return false;
+  if (!url.startsWith('https://') || isBlocked(url) || /[^A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]/.test(url)) return false;
   try {
     const parsed = new URL(url);
     if (parsed.username || parsed.password) return false;

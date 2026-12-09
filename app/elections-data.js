@@ -737,7 +737,7 @@
   async function wikipediaPages(titles, getJson) {
     const pages = new Map();
     for (const batch of chunks(unique(titles), 50)) {
-      const data = await getJson(`${EN_API}?action=query&format=json&formatversion=2&redirects=1&prop=pageprops|langlinks&ppprop=wikibase_item&lllang=he&lllimit=max&origin=*&titles=${encodeURIComponent(batch.join('|'))}`);
+      const data = await getJson(`${EN_API}?action=query&format=json&formatversion=2&redirects=1&prop=pageprops%7Clanglinks&ppprop=wikibase_item&lllang=he&lllimit=max&origin=*&titles=${encodeURIComponent(batch.join('|'))}`);
       const query = data.query || {};
       const normalized = new Map((query.normalized || []).map(item => [item.from, item.to]));
       const redirects = new Map((query.redirects || []).map(item => [item.from, item.to]));
@@ -753,10 +753,11 @@
     return pages;
   }
 
+  // Every address is written fully encoded ("|" as %7C): Android's URL parser refuses a raw "|".
   async function wikidataEntities(ids, getJson, props, size = 50) {
     const entities = {};
     for (const batch of chunks(unique(ids), size)) {
-      const data = await getJson(`${WIKIDATA_API}?action=wbgetentities&format=json&origin=*&props=${props}&languages=he|en&ids=${batch.join('|')}`);
+      const data = await getJson(`${WIKIDATA_API}?action=wbgetentities&format=json&origin=*&props=${encodeURIComponent(props)}&languages=he%7Cen&ids=${encodeURIComponent(batch.join('|'))}`);
       Object.assign(entities, data.entities || {});
     }
     return entities;
