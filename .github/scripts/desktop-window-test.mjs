@@ -371,6 +371,14 @@ try {
     return { rows: view.querySelectorAll('.el-row').length, problem: view.querySelector('.kn-problem')?.innerText.replace(/\\s+/g, ' ') || '', sub: view.querySelector('.kn-sub').textContent };
   })()`), 120000, 'the elections list').catch(() => null);
   check('the elections view shows its list, read through News Center', Boolean(elections && elections.rows > 0), elections ? `${elections.rows} elections · ${elections.sub}${elections.problem ? ` · ${elections.problem}` : ''}` : 'nothing shown');
+  // The flags are pictures the page loads from Wikimedia itself (not through the fetch bridge).
+  const flagState = () => main.eval(`(() => {
+    const imgs = [...document.querySelectorAll('#elections .el-next img.el-flag')];
+    const asked = performance.getEntriesByType('resource').filter(entry => /wikimedia\\.org/.test(entry.name)).slice(0, 4).map(entry => (entry.responseStatus || '?') + ' ' + entry.name.split('/').pop().slice(0, 40));
+    return { loaded: imgs.filter(img => img.complete && img.naturalWidth > 0).length, total: imgs.length, asked };
+  })()`);
+  const flags = await waitFor(async () => { const state = await flagState(); return state.total && state.loaded === state.total ? state : null; }, 15000, 'the flags').catch(() => flagState());
+  check('the elections view shows its flags', flags.total > 0 && flags.loaded === flags.total, JSON.stringify(flags), { soft: true });
   await main.shot('7-elections');
   await main.eval('document.querySelector("#toggle-elections").click()');
 } catch (error) {
