@@ -1,0 +1,65 @@
+name: Elections data
+
+# Every day GitHub builds the world elections list from Wikipedia and Wikidata
+# (.github/scripts/elections-data.mjs) and publishes it on the "data" branch as elections.json,
+# where both apps read it (app/elections-data.js → DATA_URL). If the list can't be built or doesn't
+# look right, nothing is published – the apps keep using the last list, or build their own after
+# three days – and the run fails, so GitHub emails the repository's owner. A change to how the
+# list is built publishes a new one at once. See docs/elections-data.md.
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - app/elections-data.js
+      - .github/scripts/elections-data.mjs
+      - .github/workflows/elections-data.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: elections-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build the elections list
+        env:
+          TZ: Asia/Jerusalem
+        run: node .github/scripts/elections-data.mjs "$RUNNER_TEMP/data/elections.json"
+
+      # The branch holds one commit with the latest list, so it never grows.
+      - name: Publish it on the data branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/data"
+          {
+            echo "# News Center data"
+            echo
+            echo "elections.json is the world elections list both apps read. GitHub's \"Elections data\" job"
+            echo "builds it every day from Wikipedia and Wikidata and replaces this branch with it; see"
+            echo "docs/elections-data.md on the main branch."
+          } > README.md
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add elections.json README.md
+          git commit -q -m "Elections list of $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+          echo "Published $(wc -c < elections.json) bytes to the data branch."

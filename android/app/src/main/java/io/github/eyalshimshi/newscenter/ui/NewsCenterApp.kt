@@ -48,11 +48,13 @@ import androidx.navigation.compose.rememberNavController
 import io.github.eyalshimshi.newscenter.NewsCenterApplication
 import io.github.eyalshimshi.newscenter.R
 import io.github.eyalshimshi.newscenter.data.AppSettings
+import io.github.eyalshimshi.newscenter.data.ElectionsFetch
+import io.github.eyalshimshi.newscenter.data.KnessetFetch
 import io.github.eyalshimshi.newscenter.ui.channels.ChannelsScreen
 import io.github.eyalshimshi.newscenter.ui.components.AppIcons
 import io.github.eyalshimshi.newscenter.ui.components.CrashDialog
+import io.github.eyalshimshi.newscenter.ui.elections.ElectionsScreen
 import io.github.eyalshimshi.newscenter.ui.knesset.KnessetScreen
-import io.github.eyalshimshi.newscenter.ui.knesset.KnessetWeb
 import io.github.eyalshimshi.newscenter.ui.knesset.RecordingPlayer
 import io.github.eyalshimshi.newscenter.ui.news.NewsScreen
 import io.github.eyalshimshi.newscenter.ui.news.NewsSourcesScreen
@@ -61,6 +63,7 @@ import io.github.eyalshimshi.newscenter.ui.watch.FullscreenPlayer
 import io.github.eyalshimshi.newscenter.ui.watch.PipPlayer
 import io.github.eyalshimshi.newscenter.ui.watch.WatchScreen
 import io.github.eyalshimshi.newscenter.ui.watch.soundOf
+import io.github.eyalshimshi.newscenter.ui.web.SectionWeb
 import kotlinx.coroutines.launch
 
 private class TopLevelDestination(
@@ -76,6 +79,7 @@ private val TOP_LEVEL = listOf(
     TopLevelDestination(ChannelsRoute, { it.hasRoute(ChannelsRoute::class) }, AppIcons.TuneOutlined, AppIcons.Tune, R.string.nav_channels),
     TopLevelDestination(NewsRoute, { it.hasRoute(NewsRoute::class) }, AppIcons.NewspaperOutlined, AppIcons.Newspaper, R.string.nav_news),
     TopLevelDestination(KnessetRoute, { it.hasRoute(KnessetRoute::class) }, AppIcons.AccountBalanceOutlined, AppIcons.AccountBalance, R.string.nav_knesset),
+    TopLevelDestination(ElectionsRoute, { it.hasRoute(ElectionsRoute::class) }, AppIcons.HowToVoteOutlined, AppIcons.HowToVote, R.string.nav_elections),
 )
 
 @Composable
@@ -89,9 +93,15 @@ fun NewsCenterApp(viewModel: NewsCenterViewModel, settings: AppSettings, inPictu
     val context = LocalContext.current
     val container = (context.applicationContext as NewsCenterApplication).container
 
-    // The Knesset page lives as long as this screen, so switching tabs keeps its place.
-    val knessetWeb = remember { KnessetWeb(context, container.http) }
-    DisposableEffect(knessetWeb) { onDispose { knessetWeb.destroy() } }
+    // The Knesset and elections pages live as long as this screen, so switching tabs keeps their place.
+    val knessetWeb = remember { SectionWeb(context, container.http, "knesset", KnessetFetch::isAllowed) }
+    val electionsWeb = remember { SectionWeb(context, container.http, "elections", ElectionsFetch::isAllowed) }
+    DisposableEffect(knessetWeb, electionsWeb) {
+        onDispose {
+            knessetWeb.destroy()
+            electionsWeb.destroy()
+        }
+    }
 
     // The screen stays on while channels are on screen.
     val view = LocalView.current
@@ -112,7 +122,7 @@ fun NewsCenterApp(viewModel: NewsCenterViewModel, settings: AppSettings, inPictu
         Box(Modifier.fillMaxSize()) {
             // A web page can't be in two places, so the grid steps aside while it fills the screen.
             if (fullscreen == null || fullscreen.isStream) {
-                MainScaffold(viewModel, settings, navController, snackbar, knessetWeb, playing = watch.audible.isNotEmpty())
+                MainScaffold(viewModel, settings, navController, snackbar, knessetWeb, electionsWeb, playing = watch.audible.isNotEmpty())
             }
             if (fullscreen != null) {
                 FullscreenPlayer(
@@ -187,7 +197,8 @@ private fun MainScaffold(
     settings: AppSettings,
     navController: NavHostController,
     snackbar: SnackbarHostState,
-    knessetWeb: KnessetWeb,
+    knessetWeb: SectionWeb,
+    electionsWeb: SectionWeb,
     playing: Boolean,
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -265,6 +276,9 @@ private fun MainScaffold(
                         viewModel = viewModel,
                         onWatch = { navController.navigateTopLevel(TOP_LEVEL[0]) },
                     )
+                }
+                composable<ElectionsRoute> {
+                    ElectionsScreen(web = electionsWeb, viewModel = viewModel)
                 }
                 composable<SettingsRoute> {
                     SettingsScreen(viewModel = viewModel, settings = settings, onBack = { navController.popBackStack() })

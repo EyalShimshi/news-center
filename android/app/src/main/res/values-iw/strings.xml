@@ -7,6 +7,7 @@
     <string name="nav_channels">ערוצים</string>
     <string name="nav_news">חדשות</string>
     <string name="nav_knesset">הכנסת</string>
+    <string name="nav_elections">בחירות</string>
 
     <!-- הכנסת -->
     <string name="knesset_not_on_air">השידור הזה לא משודר כרגע</string>

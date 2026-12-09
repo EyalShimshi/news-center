@@ -1,4 +1,4 @@
-package io.github.eyalshimshi.newscenter.ui.knesset
+package io.github.eyalshimshi.newscenter.ui.web
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -16,13 +16,17 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import io.github.eyalshimshi.newscenter.data.BLOCKED_DOMAINS
 import io.github.eyalshimshi.newscenter.data.Http
 import io.github.eyalshimshi.newscenter.data.KnessetFetch
 import io.github.eyalshimshi.newscenter.data.hostName
@@ -31,29 +35,38 @@ import io.github.eyalshimshi.newscenter.playback.PlayerPool
 import io.github.eyalshimshi.newscenter.ui.openUrl
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.util.Locale
 import kotlin.math.roundToInt
 import org.json.JSONObject
 
-/** What the Knesset page asks the app to do. */
-sealed interface KnessetRequest {
+/** What a section's page asks the app to do. */
+sealed interface PageRequest {
     /** Show this Knesset channel big on the Watch screen, heard alone. */
-    data class Watch(val id: String) : KnessetRequest
+    data class Watch(val id: String) : PageRequest
 
     /** Play a recording (or a live room that isn't among the channels). */
-    data class Play(val url: String, val title: String) : KnessetRequest
+    data class Play(val url: String, val title: String) : PageRequest
 
-    data object RefreshChannels : KnessetRequest
+    data object RefreshChannels : PageRequest
 
-    data class Message(val text: String) : KnessetRequest
+    data class Message(val text: String) : PageRequest
 }
 
 /**
- * The Knesset screen's page: the Windows app's Knesset view (assets/knesset/) in one WebView that
- * lives as long as the app's screen, so switching tabs keeps its place and its data. A page can't
- * read other sites, so it asks for the Knesset's replies at /__fetch, which the app answers through
- * [Http] (blocked sites refused at every redirect) for the addresses [KnessetFetch] allows.
+ * A section that shows one of the Windows app's views: the Knesset (assets/knesset/) or world
+ * elections (assets/elections/), in one WebView that lives as long as the app's screen, so
+ * switching tabs keeps its place and its data. A page can't read other sites, so it asks at
+ * /__fetch, which the app answers through [Http] (blocked sites refused at every redirect) for the
+ * addresses [isAllowed] lets through. The page's address names the blocked sites, so it can leave
+ * out news from them too.
  */
-class KnessetWeb(private val context: Context, private val http: Http) {
+class SectionWeb(
+    private val context: Context,
+    private val http: Http,
+    /** The page's folder in the assets, also the start of its lines in the log ("knesset"). */
+    private val page: String,
+    private val isAllowed: (String) -> Boolean,
+) {
 
     /** Changes when the page had to start over (its renderer was stopped), so it's shown anew. */
     var generation by mutableIntStateOf(0)
@@ -63,7 +76,7 @@ class KnessetWeb(private val context: Context, private val http: Http) {
     var canGoBack by mutableStateOf(false)
         private set
 
-    var onRequest: ((KnessetRequest) -> Unit)? = null
+    var onRequest: ((PageRequest) -> Unit)? = null
 
     private var webView: WebView? = null
     private val main = Handler(Looper.getMainLooper())
@@ -123,11 +136,11 @@ class KnessetWeb(private val context: Context, private val http: Http) {
                 if (channels.isNotEmpty()) evaluate("window.__nc&&window.__nc.channels($channels)")
             }
             "back" -> canGoBack = message.optBoolean("open")
-            "log" -> Log.i(PlayerPool.TAG, "knesset: " + message.optString("text").take(MAX_LOG_CHARS))
-            "watch" -> onRequest?.invoke(KnessetRequest.Watch(message.optString("id")))
-            "play" -> onRequest?.invoke(KnessetRequest.Play(message.optString("url"), message.optString("title")))
-            "refresh" -> onRequest?.invoke(KnessetRequest.RefreshChannels)
-            "toast" -> onRequest?.invoke(KnessetRequest.Message(message.optString("text").take(MAX_MESSAGE_CHARS)))
+            "log" -> Log.i(PlayerPool.TAG, "$page: " + message.optString("text").take(MAX_LOG_CHARS))
+            "watch" -> onRequest?.invoke(PageRequest.Watch(message.optString("id")))
+            "play" -> onRequest?.invoke(PageRequest.Play(message.optString("url"), message.optString("title")))
+            "refresh" -> onRequest?.invoke(PageRequest.RefreshChannels)
+            "toast" -> onRequest?.invoke(PageRequest.Message(message.optString("text").take(MAX_MESSAGE_CHARS)))
         }
     }
 
@@ -159,7 +172,7 @@ class KnessetWeb(private val context: Context, private val http: Http) {
                     return if (isBlockedAddress(url.toString())) reply(403, "") else null
                 }
 
-                // The page stays put; its links (Knesset pages, documents) open in the browser.
+                // The page stays put; its links (articles, documents) open in the browser.
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url
                     if (url.host == HOST) return false
@@ -169,7 +182,7 @@ class KnessetWeb(private val context: Context, private val http: Http) {
                 }
 
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                    Log.w(PlayerPool.TAG, "knesset: the page's renderer stopped (crash: ${detail.didCrash()})")
+                    Log.w(PlayerPool.TAG, "$page: the page's renderer stopped (crash: ${detail.didCrash()})")
                     if (view === webView) {
                         destroy()
                         generation++
@@ -180,24 +193,25 @@ class KnessetWeb(private val context: Context, private val http: Http) {
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(message: ConsoleMessage): Boolean {
                     if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
-                        Log.w(PlayerPool.TAG, "knesset page: ${message.message()} (${message.sourceId()}:${message.lineNumber()})")
+                        Log.w(PlayerPool.TAG, "$page page: ${message.message()} (${message.sourceId()}:${message.lineNumber()})")
                     }
                     return true
                 }
             }
-            loadUrl("$ORIGIN/assets/knesset/index.html?theme=${Uri.encode(theme)}")
+            val blocked = Uri.encode(BLOCKED_DOMAINS.joinToString(","))
+            loadUrl("$ORIGIN/assets/$page/index.html?theme=${Uri.encode(theme)}&blocked=$blocked")
         }
     }
 
     /** Runs on one of the WebView's network threads, so it may wait for the answer. */
     private fun fetch(request: WebResourceRequest): WebResourceResponse {
         val target = request.url.getQueryParameter("u").orEmpty()
-        if (request.method != "GET" || !KnessetFetch.isAllowed(target)) return reply(403, "")
+        if (request.method != "GET" || !isAllowed(target)) return reply(403, "")
         return try {
             val response = http.fetchText(target)
             reply(KnessetFetch.pageStatus(response.status), response.text)
         } catch (e: IOException) {
-            Log.w(PlayerPool.TAG, "knesset: ${hostName(target)} didn't answer: ${e.message}")
+            Log.w(PlayerPool.TAG, "$page: ${hostName(target)} didn't answer: ${e.message}")
             reply(502, "", mapOf(ERROR_HEADER to "network"))
         }
     }
@@ -230,4 +244,29 @@ class KnessetWeb(private val context: Context, private val http: Http) {
         const val MAX_LOG_CHARS = 300
         const val MAX_MESSAGE_CHARS = 200
     }
+}
+
+/** The Material colors a section's page uses (its index.html sets them as --m-* variables). */
+fun pageTheme(colors: ColorScheme): String {
+    val roles = linkedMapOf(
+        "background" to colors.background,
+        "surfaceContainerLow" to colors.surfaceContainerLow,
+        "surfaceContainer" to colors.surfaceContainer,
+        "surfaceContainerHigh" to colors.surfaceContainerHigh,
+        "surfaceContainerHighest" to colors.surfaceContainerHighest,
+        "onSurface" to colors.onSurface,
+        "onSurfaceVariant" to colors.onSurfaceVariant,
+        "outline" to colors.outline,
+        "outlineVariant" to colors.outlineVariant,
+        "primary" to colors.primary,
+        "onPrimary" to colors.onPrimary,
+        "primaryContainer" to colors.primaryContainer,
+        "onPrimaryContainer" to colors.onPrimaryContainer,
+        "secondaryContainer" to colors.secondaryContainer,
+        "onSecondaryContainer" to colors.onSecondaryContainer,
+        "error" to colors.error,
+    )
+    val values = JSONObject()
+    roles.forEach { (name, color) -> values.put(name, String.format(Locale.ROOT, "#%06X", color.toArgb() and 0xFFFFFF)) }
+    return JSONObject().put("dark", colors.background.luminance() < 0.5f).put("colors", values).toString()
 }

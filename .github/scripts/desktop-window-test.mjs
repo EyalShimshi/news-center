@@ -3,7 +3,8 @@
 // stream is the only channel; it moves to its own window (which must play it); solo, "hear only
 // this" and mute from that window reach the main window and come back; pin and fullscreen work;
 // the window's own button, closing the window, and a restart of News Center all behave as they
-// should. Screenshots of both pages and of the desktop go to <out-dir>.
+// should. Then the elections view must show its list, read through the program's fetch bridge.
+// Screenshots of both pages and of the desktop go to <out-dir>.
 // Usage: node desktop-window-test.mjs <out-dir>
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -359,6 +360,19 @@ try {
   check('…and not in the grid', !(await tileIn(main, TEST.id)));
   await sleep(1500);
   desktopShot('6-desktop-after-restart');
+
+  // The elections view in the real program: its button, and its list read through News Center's
+  // own fetch bridge (the list GitHub publishes, or Wikipedia when there's none).
+  await main.eval('document.querySelector("#toggle-elections").click()');
+  const elections = await waitFor(() => main.eval(`(() => {
+    const view = document.querySelector('#elections');
+    const page = view && !view.hidden ? view.querySelector('.kn-main') : null;
+    if (!page || !page.firstElementChild || page.querySelector(':scope > .kn-loading')) return null;
+    return { rows: view.querySelectorAll('.el-row').length, problem: view.querySelector('.kn-problem')?.innerText.replace(/\\s+/g, ' ') || '', sub: view.querySelector('.kn-sub').textContent };
+  })()`), 120000, 'the elections list').catch(() => null);
+  check('the elections view shows its list, read through News Center', Boolean(elections && elections.rows > 0), elections ? `${elections.rows} elections · ${elections.sub}${elections.problem ? ` · ${elections.problem}` : ''}` : 'nothing shown');
+  await main.shot('7-elections');
+  await main.eval('document.querySelector("#toggle-elections").click()');
 } catch (error) {
   check('test run', false, error.stack || String(error));
   desktopShot('failure-desktop');
@@ -372,7 +386,7 @@ try {
   const failed = results.filter(result => result.level === 'FAIL');
   const warned = results.filter(result => result.level === 'WARN');
   const summary = [
-    `## Channel in its own window: ${results.length - failed.length - warned.length} passed, ${warned.length} warnings, ${failed.length} failed`,
+    `## NewsCenter.exe (own windows, elections view): ${results.length - failed.length - warned.length} passed, ${warned.length} warnings, ${failed.length} failed`,
     'Screenshots: the run\'s desktop-test artifact.',
     '',
     ...[...failed, ...warned].map(result => `- **${result.level}** ${result.name}${result.detail ? ` — ${result.detail.replace(/\n/g, ' ').slice(0, 300)}` : ''}`),

@@ -2429,6 +2429,7 @@
 
   function openManager(tab = 'channels') {
     if (knesset && knesset.isOpen()) knesset.setOpen(false);
+    if (elections && elections.isOpen()) elections.setOpen(false);
     setFullscreen(null);
     setManagerTab(tab);
     dom.manager.inert = false;
@@ -3487,6 +3488,9 @@
       if (knesset && knesset.isOpen()) {
         knesset.setOpen(false);
         setNewsOpen(true);
+      } else if (elections && elections.isOpen()) {
+        elections.setOpen(false);
+        setNewsOpen(true);
       } else {
         setNewsOpen(!state.news.open);
       }
@@ -3699,12 +3703,23 @@
   // whose frames keep keyboard focus after a click. Returns whether the key was used.
   function handleShortcut({ code, shiftKey, target = null }) {
     if (OWN_WINDOW_ID) return ownWindowShortcut({ code, shiftKey, target });
-    // The Knesset view covers the channels: only its own keys work while it's open.
+    // The Knesset and elections views cover the channels: only their own keys work while one is
+    // open (K and E switch between them).
     if (knesset && knesset.isOpen()) {
       if (document.querySelector('dialog[open]')) return false;
       if (code === 'F5') knesset.refresh();
       else if (code === 'Escape') knesset.escape();
       else if (code === 'KeyK' && !isTextField(target)) knesset.setOpen(false);
+      else if (code === 'KeyE' && elections && !isTextField(target)) elections.setOpen(true);
+      else return false;
+      return true;
+    }
+    if (elections && elections.isOpen()) {
+      if (document.querySelector('dialog[open]')) return false;
+      if (code === 'F5') elections.refresh();
+      else if (code === 'Escape') elections.escape();
+      else if (code === 'KeyE' && !isTextField(target)) elections.setOpen(false);
+      else if (code === 'KeyK' && knesset && !isTextField(target)) knesset.setOpen(true);
       else return false;
       return true;
     }
@@ -3743,6 +3758,7 @@
       case 'KeyC': toggleManager(); return true;
       case 'KeyN': setNewsOpen(!state.news.open); return true;
       case 'KeyK': if (!knesset) return false; knesset.setOpen(true); return true;
+      case 'KeyE': if (!elections) return false; elections.setOpen(true); return true;
       case 'KeyV': if (shiftKey) toggleAllMeters(); else if (id) toggleMeter(id); return true;
       case 'Enter': case 'NumpadEnter': if (onTabbedControl || !id) return false; toggleFocus(id); return true;
       case 'Equal': case 'NumpadAdd': setZoom(state.zoom + 0.1); return true;
@@ -3895,6 +3911,8 @@
     },
     refreshChannels: () => runDiscovery(),
     onToggle(open) {
+      // One view at a time: the elections view steps aside for the Knesset.
+      if (open && elections && elections.isOpen()) elections.setOpen(false);
       const toggle = $('#toggle-knesset');
       if (!toggle) return;
       toggle.setAttribute('aria-pressed', String(open));
@@ -3906,6 +3924,28 @@
     $('.workspace').append(knesset.element);
     document.body.append(...knesset.dialogs);
     $('#toggle-knesset')?.addEventListener('click', () => knesset.toggle());
+  }
+
+  /* ---------- Elections view ---------- */
+
+  const elections = !OWN_WINDOW_ID && typeof window.NewsCenterElections === 'function' ? window.NewsCenterElections({
+    fetchText: url => host.fetchText(url),
+    isBlocked: isBlockedUrl,
+    showToast: message => showToast(message),
+    onToggle(open) {
+      if (open && knesset && knesset.isOpen()) knesset.setOpen(false);
+      const toggle = $('#toggle-elections');
+      if (!toggle) return;
+      toggle.setAttribute('aria-pressed', String(open));
+      toggle.title = open ? 'Back to the channels (E)' : 'Elections around the world: dates, results and news (E)';
+    },
+  }) : null;
+
+  if (elections) {
+    $('.workspace').append(elections.element);
+    $('#toggle-elections')?.addEventListener('click', () => elections.toggle());
+  } else {
+    $('#toggle-elections')?.remove();
   }
 
   /* ---------- Start ---------- */

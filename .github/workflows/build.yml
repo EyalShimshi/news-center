@@ -54,10 +54,26 @@ jobs:
         with:
           gradle-version: "9.5.0"
 
-      # Every build is signed with the same key so a new APK installs over the previous one,
-      # until the release key is added as repository secrets (see MAINTAINING.md).
+      # Every build is signed with the same key so a new APK installs over the previous one. The key
+      # is kept in the repository's secrets (DEBUG_KEYSTORE_BASE64, see MAINTAINING.md → "Signing");
+      # without that secret (a fork), it's the key CI made once and keeps in the Actions cache.
+      - name: Restore the signing key from the repository's secrets
+        id: secret-key
+        env:
+          KEYSTORE_BACKUP: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BACKUP" ]; then
+            echo "No signing key in the repository's secrets: using the cached one."
+            exit 0
+          fi
+          mkdir -p ~/.android
+          echo "$KEYSTORE_BACKUP" | base64 -d > ~/.android/debug.keystore
+          echo "restored=true" >> "$GITHUB_OUTPUT"
+          echo "Signing with the key kept in the repository's secrets."
+
       - name: Restore the debug signing key
         id: keystore
+        if: steps.secret-key.outputs.restored != 'true'
         uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
@@ -102,11 +118,41 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the debug signing key
-        if: steps.keystore.outputs.cache-hit != 'true'
+        if: steps.secret-key.outputs.restored != 'true' && steps.keystore.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/.android/debug.keystore
           key: ${{ env.KEYSTORE_CACHE_KEY }}
+
+      # Android installs an update only if it's signed with the same key as the installed app, so
+      # an APK signed differently from the latest release is never published (a repository
+      # variable NEW_SIGNING_KEY=yes allows it once, for a deliberate change of key).
+      - name: Check the APK is signed like the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_SIGNING_KEY: ${{ vars.NEW_SIGNING_KEY }}
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          digest() { "$apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1; }
+          built=$(digest app/build/outputs/apk/release/app-release.apk)
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -z "$latest" ]; then
+            echo "No release yet; this build's key: $built"
+            exit 0
+          fi
+          gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern 'news-center-*.apk' --dir "$RUNNER_TEMP/latest" --clobber
+          released=$(digest "$(ls "$RUNNER_TEMP"/latest/*.apk | head -n 1)")
+          echo "This build: $built"
+          echo "$latest:  $released"
+          if [ -z "$built" ] || [ "$built" != "$released" ]; then
+            if [ "$NEW_SIGNING_KEY" = "yes" ]; then
+              echo "::warning::This APK is signed with a different key than $latest (allowed by NEW_SIGNING_KEY): phones must uninstall once."
+              exit 0
+            fi
+            echo "::error::This APK is signed with a different key than $latest, so it wouldn't install over it. See MAINTAINING.md → Signing."
+            exit 1
+          fi
+          echo "Signed with the same key as $latest."
 
       - name: Run unit tests
         id: tests
@@ -184,14 +230,16 @@ jobs:
             logcat.txt
             host.txt
             knesset-errors.txt
+            elections-errors.txt
           if-no-files-found: ignore
 
-  # The Knesset view both apps share, on a phone, a tablet and the desktop, against the Knesset's
-  # live services (missing data is only a warning when they don't answer GitHub's machines).
+  # The Knesset and elections views both apps share, on a phone, a tablet and the desktop, against
+  # their live sources (missing data is only a warning when they don't answer GitHub's machines).
   knesset-web:
+    name: Knesset and elections views
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out the code
         uses: actions/checkout@v4
@@ -209,12 +257,33 @@ jobs:
       - name: Test the Knesset view
         run: node .github/scripts/knesset-web-test.mjs knesset-web
 
+      # The list GitHub publishes every day (.github/workflows/elections-data.yml), built here too.
+      - name: Build the elections list
+        if: success() || failure()
+        env:
+          TZ: Asia/Jerusalem
+        run: node .github/scripts/elections-data.mjs elections-web/elections-full.json
+
+      - name: Test the elections view
+        if: success() || failure()
+        env:
+          TZ: Asia/Jerusalem
+        run: node .github/scripts/elections-web-test.mjs elections-web
+
       - name: Upload the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: knesset-web
           path: knesset-web/
+          if-no-files-found: ignore
+
+      - name: Upload the elections screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elections-web
+          path: elections-web/
           if-no-files-found: ignore
 
   desktop:
@@ -244,9 +313,10 @@ jobs:
         with:
           node-version: "22"
 
-      # NewsCenter.exe on this machine: a channel to its own window and back (see the script).
-      # A failure stops the job before the Windows zip is uploaded, so it isn't published.
-      - name: Test a channel in its own window
+      # NewsCenter.exe on this machine: a channel to its own window and back, then the elections
+      # view (see the script). A failure stops the job before the Windows zip is uploaded, so it
+      # isn't published.
+      - name: Test NewsCenter.exe (own windows, elections view)
         shell: pwsh
         run: node .github/scripts/desktop-window-test.mjs desktop-test
 

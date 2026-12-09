@@ -3,7 +3,6 @@ package io.github.eyalshimshi.newscenter.ui.knesset
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -13,9 +12,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -25,7 +21,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eyalshimshi.newscenter.R
 import io.github.eyalshimshi.newscenter.ui.KnessetStream
 import io.github.eyalshimshi.newscenter.ui.NewsCenterViewModel
-import java.util.Locale
+import io.github.eyalshimshi.newscenter.ui.web.PageRequest
+import io.github.eyalshimshi.newscenter.ui.web.SectionWeb
+import io.github.eyalshimshi.newscenter.ui.web.pageTheme
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,9 +33,9 @@ import org.json.JSONObject
  * opens on the Watch screen, big and heard alone; recordings play over everything (RecordingPlayer).
  */
 @Composable
-fun KnessetScreen(web: KnessetWeb, viewModel: NewsCenterViewModel, onWatch: () -> Unit) {
+fun KnessetScreen(web: SectionWeb, viewModel: NewsCenterViewModel, onWatch: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val theme = remember(colors) { themeJson(colors) }
+    val theme = remember(colors) { pageTheme(colors) }
     val streams by viewModel.knessetStreams.collectAsStateWithLifecycle()
     val notOnAir = stringResource(R.string.knesset_not_on_air)
     val currentOnWatch by rememberUpdatedState(onWatch)
@@ -49,10 +47,10 @@ fun KnessetScreen(web: KnessetWeb, viewModel: NewsCenterViewModel, onWatch: () -
     DisposableEffect(web, viewModel, notOnAir) {
         web.onRequest = { request ->
             when (request) {
-                is KnessetRequest.Watch -> if (viewModel.watchKnesset(request.id)) currentOnWatch() else viewModel.showMessage(notOnAir)
-                is KnessetRequest.Play -> viewModel.openRecording(request.url, request.title)
-                KnessetRequest.RefreshChannels -> viewModel.runDiscovery(announce = false)
-                is KnessetRequest.Message -> viewModel.showMessage(request.text)
+                is PageRequest.Watch -> if (viewModel.watchKnesset(request.id)) currentOnWatch() else viewModel.showMessage(notOnAir)
+                is PageRequest.Play -> viewModel.openRecording(request.url, request.title)
+                PageRequest.RefreshChannels -> viewModel.runDiscovery(announce = false)
+                is PageRequest.Message -> viewModel.showMessage(request.text)
             }
         }
         onDispose { web.onRequest = null }
@@ -88,33 +86,6 @@ fun KnessetScreen(web: KnessetWeb, viewModel: NewsCenterViewModel, onWatch: () -
         )
     }
 }
-
-/** The Material colors the page uses (index.html sets them as --m-* variables). */
-private fun themeJson(colors: ColorScheme): String {
-    val roles = linkedMapOf(
-        "background" to colors.background,
-        "surfaceContainerLow" to colors.surfaceContainerLow,
-        "surfaceContainer" to colors.surfaceContainer,
-        "surfaceContainerHigh" to colors.surfaceContainerHigh,
-        "surfaceContainerHighest" to colors.surfaceContainerHighest,
-        "onSurface" to colors.onSurface,
-        "onSurfaceVariant" to colors.onSurfaceVariant,
-        "outline" to colors.outline,
-        "outlineVariant" to colors.outlineVariant,
-        "primary" to colors.primary,
-        "onPrimary" to colors.onPrimary,
-        "primaryContainer" to colors.primaryContainer,
-        "onPrimaryContainer" to colors.onPrimaryContainer,
-        "secondaryContainer" to colors.secondaryContainer,
-        "onSecondaryContainer" to colors.onSecondaryContainer,
-        "error" to colors.error,
-    )
-    val values = JSONObject()
-    roles.forEach { (name, color) -> values.put(name, hex(color)) }
-    return JSONObject().put("dark", colors.background.luminance() < 0.5f).put("colors", values).toString()
-}
-
-private fun hex(color: Color): String = String.format(Locale.ROOT, "#%06X", color.toArgb() and 0xFFFFFF)
 
 private fun channelsJson(streams: List<KnessetStream>): String = JSONArray().apply {
     for (stream in streams) {

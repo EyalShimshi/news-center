@@ -108,32 +108,41 @@ dependencies {
 }
 
 /**
- * The Knesset screen shows the Windows app's Knesset view: its shared files are copied from app/
- * into the APK beside the Android page (assets/knesset/), so both apps always show the same view.
+ * The Knesset and elections screens show the Windows app's views: their shared files are copied
+ * from app/ into the APK beside the Android pages (assets/knesset/, assets/elections/), so both
+ * apps always show the same views.
  */
-abstract class SharedKnessetAssets : DefaultTask() {
+abstract class SharedWebAssets : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val sources: ConfigurableFileCollection
+    abstract val knesset: ConfigurableFileCollection
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val elections: ConfigurableFileCollection
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
     @TaskAction
     fun copy() {
-        val target = outputDir.get().asFile.resolve("knesset")
-        target.deleteRecursively()
-        target.mkdirs()
-        sources.files.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
+        val root = outputDir.get().asFile
+        for ((folder, files) in listOf("knesset" to knesset, "elections" to elections)) {
+            val target = root.resolve(folder)
+            target.deleteRecursively()
+            target.mkdirs()
+            files.files.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
+        }
     }
 }
 
-val sharedKnessetAssets = tasks.register<SharedKnessetAssets>("sharedKnessetAssets") {
-    sources.from(listOf("knesset.js", "knesset-guide.js", "knesset.css").map { rootProject.file("../app/$it") })
+val sharedWebAssets = tasks.register<SharedWebAssets>("sharedWebAssets") {
+    knesset.from(listOf("knesset.js", "knesset-guide.js", "knesset.css").map { rootProject.file("../app/$it") })
+    elections.from(listOf("elections.js", "elections-data.js", "elections.css").map { rootProject.file("../app/$it") })
 }
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(sharedKnessetAssets, SharedKnessetAssets::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(sharedWebAssets, SharedWebAssets::outputDir)
     }
 }

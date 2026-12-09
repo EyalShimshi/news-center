@@ -18,4 +18,7 @@ object NewsSourcesRoute
 object KnessetRoute
 
 @Serializable
+object ElectionsRoute
+
+@Serializable
 object SettingsRoute

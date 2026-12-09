@@ -47,4 +47,20 @@ class AssetsTest {
         }
         assertTrue("some sources start switched on", sources.any { it.enabled })
     }
+
+    // The elections page loads its scripts and styles from its own folder, the Knesset page's
+    // folder (../knesset/) and the files the build copies from app/ (build.gradle.kts).
+    @Test
+    fun theElectionsPageHasEveryFileItLoads() {
+        val assets = File("src/main/assets")
+        val shared = File("../../app")
+        val page = File(assets, "elections/index.html").readText()
+        val loaded = Regex("""(?:src|href)="([^"#?]+)"""").findAll(page).map { it.groupValues[1] }.toList()
+        assertTrue("the page loads its scripts", loaded.containsAll(listOf("elections-data.js", "elections.js", "android.js")))
+        loaded.forEach { path ->
+            val inAssets = File(File(assets, "elections"), path).normalize()
+            val inShared = File(shared, inAssets.name)
+            assertTrue("$path is missing", inAssets.isFile || inShared.isFile)
+        }
+    }
 }

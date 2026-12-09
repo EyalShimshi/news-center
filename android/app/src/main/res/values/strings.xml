@@ -7,6 +7,7 @@
     <string name="nav_channels">Channels</string>
     <string name="nav_news">News</string>
     <string name="nav_knesset">Knesset</string>
+    <string name="nav_elections">Elections</string>
 
     <!-- Knesset (the screen itself is in Hebrew, like the Knesset's own services) -->
     <string name="knesset_not_on_air">This broadcast isn\'t on air right now</string>

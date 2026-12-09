@@ -1,7 +1,7 @@
 /*
- * The Knesset screen on Android: the shared Knesset view (knesset.css) on a phone, in the app's own
- * colors. KnessetScreen.kt passes the app's Material colors as --m-* variables (see index.html);
- * the fallbacks are the app's default dark theme.
+ * The Knesset and elections screens on Android: the shared views (knesset.css, and elections.css
+ * on top of it) on a phone, in the app's own colors. The screens pass the app's Material colors as
+ * --m-* variables (see their index.html); the fallbacks are the app's default dark theme.
  */
 
 :root {
@@ -138,7 +138,7 @@ button, input { font: inherit; color: inherit; }
 @keyframes live-dot { 50% { opacity: .35; } }
 
 /* A pressed item darkens or lightens a little, like Material's state layer. */
-:is(.icon-btn, .btn, .chip, .kn-tab, .kn-btn, .kn-row-btn, .kn-live, .kn-tile, .kn-bill, .kn-mk, .kn-faction, .kn-cal-day, .kn-more-btn):active {
+:is(.icon-btn, .btn, .chip, .kn-tab, .kn-btn, .kn-row-btn, .kn-live, .kn-tile, .kn-bill, .kn-mk, .kn-faction, .kn-cal-day, .kn-more-btn, .el-row, .el-next-card, .el-news-head):active {
   box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--text) 10%, transparent);
 }
 

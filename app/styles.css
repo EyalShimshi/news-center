@@ -982,9 +982,10 @@ body.has-fullscreen.is-idle .tile.is-fullscreen .badges { opacity: 0; transition
 .news-empty p { max-width: 300px; margin: 0; }
 .news-empty.is-loading .spinner { display: block; }
 
-/* ---------- Knesset view (its own styles are in knesset.css) ---------- */
+/* ---------- Knesset and elections views (their own styles are in knesset.css and elections.css) ---------- */
 
-.btn.knesset-toggle[aria-pressed="true"] {
+.btn.knesset-toggle[aria-pressed="true"],
+.btn.elections-toggle[aria-pressed="true"] {
   border-color: rgba(91, 140, 255, .6);
   background: rgba(91, 140, 255, .16);
   color: #dfe7ff;
@@ -997,7 +998,8 @@ body.has-fullscreen.is-idle .tile.is-fullscreen .badges { opacity: 0; transition
   grid-row: 1 / -1;
   grid-column: 1 / -1;
 }
-.knesset-open .stage, .knesset-open .news { visibility: hidden; }
+.knesset-open .stage, .knesset-open .news,
+.elections-open .stage, .elections-open .news { visibility: hidden; }
 
 /* ---------- Dialogs and messages ---------- */
 
@@ -1088,7 +1090,7 @@ body.has-fullscreen.is-idle .tile.is-fullscreen .badges { opacity: 0; transition
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
 @media (max-width: 1240px) {
-  .seg span, #open-manager span, #toggle-news span, #toggle-knesset span { display: none; }
+  .seg span, #open-manager span, #toggle-news span, #toggle-knesset span, #toggle-elections span { display: none; }
   .meter.horizontal { display: none; }
   .topbar { gap: 10px; }
   .group { gap: 6px; padding-left: 10px; }

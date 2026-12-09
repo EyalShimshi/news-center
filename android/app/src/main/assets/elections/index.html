@@ -1,0 +1,48 @@
+<!doctype html>
+<!--
+  The Android app's elections screen: the Windows app's world elections view (elections.js,
+  elections-data.js and elections.css, which the build copies here from app/) laid out for a phone,
+  with the Knesset screen's styles (../knesset/knesset.css and android.css) underneath. android.js
+  connects it to the app; SectionWeb.kt loads this page and answers its requests.
+-->
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>בחירות בעולם</title>
+  <link rel="stylesheet" href="../knesset/knesset.css">
+  <link rel="stylesheet" href="../knesset/android.css">
+  <link rel="stylesheet" href="elections.css">
+  <script>
+    // The app's colors (Material roles such as surfaceContainer), set before anything is drawn:
+    // first from the page's address, later whenever the app's theme changes.
+    window.__ncApplyTheme = theme => {
+      if (!theme || typeof theme !== 'object') return;
+      const root = document.documentElement;
+      root.dataset.theme = theme.dark ? 'dark' : 'light';
+      root.style.colorScheme = theme.dark ? 'dark' : 'light';
+      for (const [name, value] of Object.entries(theme.colors || {})) {
+        if (/^[A-Za-z]+$/.test(name) && /^#[0-9A-Fa-f]{6}$/.test(value)) root.style.setProperty(`--m-${name}`, value);
+      }
+    };
+    try {
+      window.__ncApplyTheme(JSON.parse(new URLSearchParams(location.search).get('theme') || 'null'));
+    } catch {
+      // The built-in colors stay.
+    }
+  </script>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-ballot" viewBox="0 0 24 24"><path d="M4 13.5h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M8.5 16.5h7"/><path d="M8 10.5V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6.5"/><path d="m10 7.5 1.5 1.5 3-3"/></symbol>
+    <!-- On the phone the details' close button is a back arrow (it points right in Hebrew). -->
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  </svg>
+  <script src="elections-data.js"></script>
+  <script src="elections.js"></script>
+  <script src="android.js"></script>
+</body>
+</html>

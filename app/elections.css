@@ -1,0 +1,154 @@
+/*
+ * The world elections view, shared by the Windows app (next to styles.css) and the Android app
+ * (next to android.css). It builds on the Knesset view's styles (knesset.css: the .kn shell,
+ * sections, chips, badges and the calendar); these are its own pieces: flags, the elections as
+ * rows and cards, countdowns, the news and an election's details.
+ */
+
+/* Flags (pictures from Wikimedia Commons; a place without one shows its letters). */
+.el-flag {
+  display: inline-block;
+  flex: none;
+  width: 30px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .28);
+  object-fit: cover;
+  vertical-align: middle;
+}
+.el-flag.tiny { width: 18px; height: 12px; border-radius: 2px; }
+.el-flag.big { width: 48px; height: 32px; border-radius: 5px; }
+.el-flag.none { display: inline-grid; place-items: center; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .02em; }
+.el-flag.big.none { font-size: 12px; }
+.el-flag.tiny.none { font-size: 0; }
+
+/* How far away an election is. */
+.el-left {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--kn-text-2, #c9d0de);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.el-left.now { background: var(--live); color: #fff; }
+.el-left.soon { background: var(--kn-accent-soft, rgba(91, 140, 255, .18)); color: var(--kn-on-accent-soft, #dfe7ff); }
+.el-left.past { background: transparent; color: var(--muted); }
+.el-left.big { padding: 3px 10px; font-size: 12.5px; }
+
+/* The next elections, as cards. */
+.el-next { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 10px; }
+.el-next-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .el-next-card:hover { border-color: var(--border-strong); background: var(--surface-2); }
+}
+.el-next-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-bottom: 4px; }
+.el-next-country { font-size: 16px; }
+.el-next-kind { color: var(--kn-text-2, #c9d0de); font-size: 13px; }
+.el-next-when { font-size: 12.5px; }
+
+/* Elections by month, one row each. */
+.el-months { display: flex; flex-direction: column; gap: 18px; }
+.el-month h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
+.el-month-count { font-size: 12px; font-weight: 400; }
+.el-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.el-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .el-row:hover { background: var(--surface-2); }
+}
+.el-row-main { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.el-row-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.el-row-title strong { font-size: 14.5px; }
+.el-kind { color: var(--kn-accent-text, #b9ccff); font-size: 12.5px; font-weight: 600; }
+.el-row-sub { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.el-result { color: var(--ok); }
+.el-row-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.el-row-badges:empty { display: none; }
+.el-row-when { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 3px; max-width: 42%; text-align: end; }
+.el-row-when b { font-size: 12.5px; font-weight: 600; }
+.el-sources { line-height: 1.6; }
+
+/* The calendar's days: the flags of their elections, and on a wide month the first place's name. */
+.el-cal-day.has-el { border-color: var(--border-strong); }
+.el-cal-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.el-cal-more { color: var(--muted); font-size: 11px; font-weight: 700; }
+.el-cal-name { min-width: 0; overflow: hidden; color: var(--kn-text-2, #c9d0de); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 620px) {
+  .el-cal-name { display: none; }
+  .el-cal-flags { justify-content: center; gap: 2px; }
+  .el-cal-flags .el-flag.tiny { width: 15px; height: 10px; }
+  .el-cal-flags > .el-flag:nth-child(n+3) { display: none; }
+}
+
+/* News */
+.el-news { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.el-news-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.el-news-link { color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.45; text-decoration: none; }
+@media (hover: hover) {
+  .el-news-link:hover { color: var(--kn-link, #9db8ff); text-decoration: underline; }
+}
+.el-news-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: var(--muted); font-size: 12px; }
+.el-news-place { display: inline-flex; align-items: center; gap: 5px; color: var(--kn-text-2, #c9d0de); }
+.el-news-group > h3 { margin: 0; }
+.el-news-group h4 { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+.el-news-head {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* An election's details */
+.el-detail-head { display: flex; align-items: center; gap: 14px; }
+.el-detail-head p { margin: 0; }
+.el-detail-head .kn-big { margin-bottom: 2px; }
+.el-detail-head .el-row-badges { margin-top: 4px; }
+.el-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 14px; line-height: 1.5; }
+.el-facts dt { color: var(--muted); font-weight: 600; }
+.el-facts dd { margin: 0; }
+.el-facts .el-left { margin-inline-start: 8px; }
+.el-office-en { font-size: 12.5px; }
+.el-summary p { margin: 0 0 10px; font-size: 14px; line-height: 1.65; }
+.el-summary.is-en p { font-size: 13.5px; }
+.el-detail-news h4 { margin: 12px 0 6px; color: var(--muted); font-size: 12.5px; }
+.el-detail-news .kn-note { margin-top: 10px; }

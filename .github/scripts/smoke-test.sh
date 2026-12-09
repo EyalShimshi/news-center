@@ -187,6 +187,28 @@ sleep 4
 check_no_crash "on the Knesset tab"
 screenshot knesset-tab
 
+# The Elections tab: the shared world elections view, reading its list through the app (the list
+# GitHub publishes, else Wikipedia). The sources not answering is only a warning.
+echo "Opening the Elections tab"
+must_tap text "Elections"
+if wait_for_log 'elections: page \(shown\|problem\)' 120 "on the Elections tab"; then
+  problem=$(adb logcat -d -s NewsCenter:V | grep -m 1 'elections: page problem' | sed 's/.*elections: page problem: //')
+  if [ -n "$problem" ]; then
+    echo "::warning::The Elections screen opened, but its sources didn't answer the emulator: $problem"
+  else
+    echo "The Elections screen showed the coming elections"
+  fi
+else
+  collect_diagnostics
+  fail "The Elections screen didn't show its page" decoded.txt
+fi
+if adb logcat -d -s NewsCenter:V | grep -q 'elections page: Uncaught'; then
+  adb logcat -d -s NewsCenter:V | grep 'elections page:' > elections-errors.txt
+  fail "The Elections screen has a script error" elections-errors.txt
+fi
+sleep 4
+check_no_crash "on the Elections tab"
+screenshot elections-tab
 echo "Opening the Watch tab"
 must_tap text "Watch"
 sleep 6
